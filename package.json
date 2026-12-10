@@ -4,9 +4,7 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "start": "node server.js",
-    "build": "npm run vendor && npm run obfuscate",
-    "vendor": "cp node_modules/@solana/web3.js/lib/index.iife.min.js public/solana.iife.js",
-    "obfuscate": "javascript-obfuscator public/app.js -o public/app.min.js --compact true --string-array true --string-array-encoding base64 --control-flow-flattening true --dead-code-injection true --self-defending true",
+    "build": "javascript-obfuscator public/app.js -o public/app.min.js --compact true --string-array true --string-array-encoding base64 --control-flow-flattening true --dead-code-injection true --self-defending true || echo 'obfuscation skipped'",
     "selftest": "node scripts/selftest.mjs"
   },
   "dependencies": {
