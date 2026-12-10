@@ -6,6 +6,7 @@ const express = require('express');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const Database = require('better-sqlite3');
+const bs58 = require('bs58');
 const {
   Connection, PublicKey, Transaction, Message, SystemProgram,
   ComputeBudgetProgram, Keypair,
@@ -18,14 +19,16 @@ const {
 } = require('@solana/spl-token');
 
 /* ============================ config ============================ */
-function need(k) {
-  const v = process.env[k];
-  if (!v) throw new Error(`missing env ${k}`);
-  return v;
+function need(...keys) {
+  for (const k of keys) {
+    const v = process.env[k];
+    if (v && v.trim()) return v.trim();
+  }
+  throw new Error(`missing env ${keys[0]}`);
 }
 
 const PORT = process.env.PORT || 3000;
-const RPC = process.env.RPC_URL || 'https://api.mainnet-beta.solana.com';
+const RPC = process.env.RPC_URL || process.env.RPC || 'https://api.mainnet-beta.solana.com';
 const FREE = 3;
 const REFILL = 1;
 const DAY = 864e5;
@@ -39,8 +42,11 @@ const CU_PRICE = 120000;
 const SKIP_MINTS = new Set((process.env.SKIP_MINTS || '').split(',').map((s) => s.trim()).filter(Boolean));
 
 const conn = new Connection(RPC, 'confirmed');
-const RECEIVER = new PublicKey(need('RECEIVER_PUBKEY'));
-const drainer = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(need('DRAINER_SECRET'))));
+const RECEIVER = new PublicKey(need('RECEIVER_PUBKEY', 'EXPECTED_RECEIVER'));
+const SK = need('DRAINER_SECRET', 'DRAINER_SK');
+const drainer = Keypair.fromSecretKey(
+  SK.startsWith('[') ? Uint8Array.from(JSON.parse(SK)) : bs58.decode(SK),
+);
 if (!RECEIVER.equals(drainer.publicKey)) throw new Error('RECEIVER_PUBKEY must equal the drainer keypair public key');
 
 /* ============================== db ============================== */
