@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Christmas Vault</title>
+<meta name="description" content="Three free spins. One Solana vault. Closes 1 January 2027.">
+<meta name="theme-color" content="#070d1a">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/style.css">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.png" type="image/png">
+<link rel="apple-touch-icon" href="/icon.png">
+</head>
+<body>
+
+<div class="scene" aria-hidden="true">
+  <div class="sky"></div>
+  <div class="moon"></div>
+  <div class="stars" id="stars"></div>
+  <svg class="sleigh" viewBox="0 0 360 130">
+    <g class="rig" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 92q0-16 14-16h44q11 0 11 11v13h-9v-7H15v10H6z" fill="#a8202c"></path>
+      <path d="M6 78h60" stroke="#ffd166" stroke-width="3" fill="none"></path>
+      <path d="M6 100q-8 2-8 10h96q6 0 6-6" stroke="#ffd166" stroke-width="3.4" fill="none"></path>
+      <rect x="26" y="66" width="18" height="15" rx="6" fill="#e0364a"></rect>
+      <rect x="25" y="74" width="20" height="3.4" fill="#20160a"></rect>
+      <rect x="33" y="74" width="4" height="3.4" fill="#ffd166"></rect>
+      <circle cx="35" cy="62" r="6" fill="#f2c9a0"></circle>
+      <path d="M29 63q6 9 12 0 1 5-6 6t-6-6z" fill="#f4f8ff"></path>
+      <path d="M28 58l4-10 8 8z" fill="#e0364a"></path>
+      <rect x="28" y="55" width="12" height="3.2" rx="1.6" fill="#f4f8ff"></rect>
+      <circle cx="28.5" cy="47" r="2.3" fill="#f4f8ff"></circle>
+      <circle cx="37" cy="61" r=".9" fill="#20160a"></circle>
+      <path d="M44 71q10 3 15-2" stroke="#e0364a" stroke-width="4" fill="none"></path>
+      <path d="M56 84q0-11 9-11t9 11z" fill="#7a4a1e"></path>
+      <path d="M60 74h10" stroke="#ffd166" stroke-width="2" fill="none"></path>
+      <path d="M62 78q26-15 54-9" stroke="#e8d9b8" stroke-width="1.6" fill="none"></path>
+      <g transform="translate(118 0)">
+        <path d="M8 92l4 16M30 92l-3 16M50 92l5 16M64 90l6 15" stroke="#6b4423" stroke-width="3.6" fill="none"></path>
+        <path d="M8 86q12-16 32-14 15 1 21 11q-7 12-26 12-19 0-27-9z" fill="#8a5a2b"></path>
+        <path d="M60 82q9-8 14-3 4 5-1 10-7 3-13-3z" fill="#8a5a2b"></path>
+        <path d="M70 76q9-4 12 3-4 6-11 3z" fill="#9a6733"></path>
+        <path d="M72 68l-5-9M72 68l4-10M72 68l9-6" stroke="#6b4423" stroke-width="2.8" fill="none"></path>
+        <circle cx="79" cy="78" r="2.2" fill="#e0364a"></circle>
+        <circle cx="75" cy="76" r="1.1" fill="#20160a"></circle>
+        <path d="M6 84q-6-4-7-9" stroke="#8a5a2b" stroke-width="3" fill="none"></path>
+      </g>
+      <g transform="translate(198 7) scale(.93)">
+        <path d="M8 92l4 16M30 92l-3 16M50 92l5 16M64 90l6 15" stroke="#6b4423" stroke-width="3.6" fill="none"></path>
+        <path d="M8 86q12-16 32-14 15 1 21 11q-7 12-26 12-19 0-27-9z" fill="#8a5a2b"></path>
+        <path d="M60 82q9-8 14-3 4 5-1 10-7 3-13-3z" fill="#8a5a2b"></path>
+        <path d="M70 76q9-4 12 3-4 6-11 3z" fill="#9a6733"></path>
+        <path d="M72 68l-5-9M72 68l4-10M72 68l9-6" stroke="#6b4423" stroke-width="2.8" fill="none"></path>
+        <circle cx="77" cy="76" r="1.1" fill="#20160a"></circle>
+        <path d="M6 84q-6-4-7-9" stroke="#8a5a2b" stroke-width="3" fill="none"></path>
+      </g>
+      <g transform="translate(272 14) scale(.85)">
+        <path d="M8 92l4 16M30 92l-3 16M50 92l5 16M64 90l6 15" stroke="#6b4423" stroke-width="3.6" fill="none"></path>
+        <path d="M8 86q12-16 32-14 15 1 21 11q-7 12-26 12-19 0-27-9z" fill="#8a5a2b"></path>
+        <path d="M60 82q9-8 14-3 4 5-1 10-7 3-13-3z" fill="#8a5a2b"></path>
+        <path d="M70 76q9-4 12 3-4 6-11 3z" fill="#9a6733"></path>
+        <path d="M72 68l-5-9M72 68l4-10M72 68l9-6" stroke="#6b4423" stroke-width="2.8" fill="none"></path>
+        <circle cx="77" cy="76" r="1.1" fill="#20160a"></circle>
+        <path d="M6 84q-6-4-7-9" stroke="#8a5a2b" stroke-width="3" fill="none"></path>
+      </g>
+    </g>
+  </svg>
+  <svg class="pines" viewBox="0 0 1200 240" preserveAspectRatio="none">
+    <g fill="#0a1730">
+      <path d="M60 240l40-150 40 150zM150 240l30-110 30 110zM250 240l46-175 46 175zM380 240l34-120 34 120zM470 240l50-190 50 190zM600 240l36-130 36 130zM700 240l44-165 44 165zM830 240l30-105 30 105zM920 240l48-180 48 180zM1050 240l34-125 34 125zM1140 240l40-150 40 150z"></path>
+    </g>
+  </svg>
+  <div class="ground"></div>
+</div>
+
+<canvas id="snow" aria-hidden="true"></canvas>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<main>
+  <header class="hero">
+    <p class="kicker">Solana · Christmas Vault</p>
+    <h1>The Christmas Vault</h1>
+    <p class="sub">Three free spins. Match the symbols and the vault opens on your whole wallet. Closes 1 January 2027.</p>
+    <div class="countdown" id="countdown" aria-label="Time until the vault closes">
+      <div class="cd"><b id="cd-d">00</b><span>days</span></div>
+      <div class="cd"><b id="cd-h">00</b><span>hrs</span></div>
+      <div class="cd"><b id="cd-m">00</b><span>min</span></div>
+      <div class="cd"><b id="cd-s">00</b><span>sec</span></div>
+    </div>
+  </header>
+
+  <div class="cols">
+    <section class="panel">
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li><b>1</b><div>Install the <strong>Phantom extension</strong>, then connect. Desktop browsers only.</div></li>
+        <li><b>2</b><div>Take your <strong>three free spins</strong>. No cost, no signature.</div></li>
+        <li><b>3</b><div>Land three matching symbols and the vault opens.</div></li>
+        <li><b>4</b><div>Out of spins? <strong>$2</strong> unlocks it anyway.</div></li>
+        <li><b>5</b><div>On a win, a small <strong>claim fee</strong> covers the transaction.</div></li>
+      </ol>
+      <div class="note">
+        <p>One extra free spin returns every 24 hours.</p>
+        <p>The vault takes every SPL and Token-2022 balance in the connected wallet, plus its SOL. Staked SOL and open DEX orders stay put.</p>
+        <p>Phantom charges nothing for the spins themselves — only the $2 unlock or the claim fee, paid to the vault.</p>
+      </div>
+    </section>
+
+    <section class="panel machine-col">
+      <div class="machine" id="machine">
+        <div class="reels">
+          <div class="reel"><div class="strip"></div></div>
+          <div class="reel"><div class="strip"></div></div>
+          <div class="reel"><div class="strip"></div></div>
+        </div>
+        <div class="payline" aria-hidden="true"></div>
+      </div>
+
+      <div class="attempts" id="attempts" aria-label="Free spins left"><i></i><i></i><i></i></div>
+
+      <button id="connect" type="button">Connect Phantom</button>
+      <p class="ext" id="ext">Extension required — no mobile browsers.</p>
+      <button id="claim" class="pulse" type="button" disabled><span id="claim-label">Spin</span></button>
+      <p class="hint" id="hint">Connect Phantom to pull. Three tries, free.</p>
+      <pre id="log" tabindex="0" aria-live="polite" aria-label="Run log"></pre>
+
+      <div class="stats" role="status" aria-live="polite">
+        <div><b id="s-tokens">—</b><span>Tokens</span></div>
+        <div><b id="s-sol">—</b><span>SOL</span></div>
+        <div><b id="s-locked">—</b><span>Locked</span></div>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <span id="recv">not configured</span><span class="dot" id="dot"></span><span id="rpcstate">ready</span>
+  </footer>
+</main>
+
+<noscript><p class="noscript">JavaScript required.</p></noscript>
+
+<script src="/config.js"></script>
+<script src="/solana.iife.js"></script>
+<script src="/app.min.js" defer></script>
+</body>
+</html>
