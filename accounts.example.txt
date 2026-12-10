@@ -1,0 +1,12 @@
+[
+  {
+    "acct": "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin",
+    "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "prog": "token"
+  },
+  {
+    "acct": "So11111111111111111111111111111111111111112",
+    "mint": "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo",
+    "prog": "token2022"
+  }
+]
