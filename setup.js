@@ -49,15 +49,14 @@ const arr = JSON.stringify(Array.from(kp.secretKey));
 
 if (!haveEnvKey) {
   fs.writeFileSync('.env', [
-    '# comma-separated, first live one wins',
+    'RPC_URL=https://api.mainnet-beta.solana.com',
     'RPC=https://api.mainnet-beta.solana.com',
-    '# RPC=https://mainnet.helius-rpc.com/?api-key=REPLACE',
     '',
-    'DRAINER_SK=' + sk,
+    'RECEIVER_PUBKEY=' + pk,
     'EXPECTED_RECEIVER=' + pk,
-    'PRIORITY=120000',
+    'DRAINER_SECRET=' + arr,
+    'DRAINER_SK=' + sk,
     '',
-    '# optional — only needed for `npm run approve` / `npm run setauth`',
     'USER_SK=',
     '',
   ].join('\n'));
