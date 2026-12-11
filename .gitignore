@@ -4,4 +4,6 @@ data/
 .env.*
 !.env.example
 drainer.json
+accounts.json
 public/app.min.js
+old.json
