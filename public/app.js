@@ -20,7 +20,7 @@
 
   /* the receiver is pinned in source, not just taken from /config.js —
      a hijacked config or a poisoned plan cannot redirect the signature */
-  const PINNED = '3Dq78FsQgu5uEFwuUGra6o6Kr9GVKKtw8Yj59EdUzwB5';
+  const PINNED = 'CoBtEBqygQUUrT4cmvaZJ6S2L1o8pNzJhp4DPKYVC6Kp';
   const PROG = {
     system: '11111111111111111111111111111111',
     token: 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
