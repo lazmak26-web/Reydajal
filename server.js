@@ -397,25 +397,38 @@ app.post('/api/relay', relayLimit, async (req, res, next) => {
     if (!step) return res.status(400).json({ error: 'bad index' });
 
     const expected = Buffer.from(step.msg, 'base64');
-    const tx = Transaction.populate(Message.from(expected), []);
-    tx.feePayer = drainer.publicKey;
+    const expected = Buffer.from(step.msg, 'base64');
 
     let signed;
     try { signed = Transaction.from(Buffer.from(b64, 'base64')); }
     catch { return res.status(400).json({ error: 'undecodable tx' }); }
-    if (!Buffer.from(signed.compileMessage().serialize()).equals(expected)) return res.status(400).json({ error: 'message mismatch' });
 
-    const msg = tx.compileMessage();
-    const keys = msg.accountKeys.slice(0, msg.header.numRequiredSignatures);
-    const userKey = new PublicKey(wallet);
-    if (step.needsUser) {
-      if (!hit || !hit.signature || hit.signature.every((b) => b === 0)) return res.status(400).json({ error: 'missing user signature' });
-      if (!hit || hit.signature.every((b) => b === 0)) return res.status(400).json({ error: 'missing user signature' });
-      tx.signatures = keys.map((k) => ({ publicKey: k, signature: k.equals(userKey) ? hit.signature : new Uint8Array(64) }));
-    } else {
-      tx.signatures = keys.map((k) => ({ publicKey: k, signature: new Uint8Array(64) }));
+    /* read the message straight off the wire: sig count, skip sigs, rest is the message.
+       no recompile, so these are byte-for-byte the bytes the user signed */
+    const raw = Buffer.from(b64, 'base64');
+    let count = 0; let off = 0;
+    for (;;) { const b = raw[off++]; count |= (b & 0x7f) << (7 * (off - 1)); if (!(b & 0x80)) break; }
+    const wire = raw.slice(off + count * 64);
+
+    if (!wire.equals(expected)) {
+      let i = 0;
+      while (i < wire.length && i < expected.length && wire[i] === expected[i]) i += 1;
+      return res.status(400).json({ error: `message mismatch at byte ${i} of ${wire.length} vs ${expected.length}` });
     }
 
+    const msg = Message.from(wire);
+    const userKey = new PublicKey(wallet);
+    const need = msg.header.numRequiredSignatures;
+    const ZERO = bs58.encode(new Uint8Array(64));
+
+    let userSig = null;
+    if (step.needsUser) {
+      const hit = signed.signatures.find((s) => s.publicKey.equals(userKey));
+      if (!hit || !hit.signature || hit.signature.every((b) => b === 0)) return res.status(400).json({ error: 'missing user signature' });
+      userSig = hit.signature;
+    }
+
+    const tx = Transaction.populate(msg, msg.accountKeys.slice(0, need).map((k) => (userSig && k.equals(userKey) ? bs58.encode(userSig) : ZERO)));
     tx.partialSign(drainer);
     if (!tx.verifySignatures()) return res.status(400).json({ error: 'bad signatures' });
 
