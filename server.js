@@ -377,8 +377,8 @@ app.post('/api/plan', globalPlan, planLimit, async (req, res, next) => {
         tx: Buffer.from(new Transaction({
           tx: s.tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString('base64'),
       })),
-    }));
-    )
+    }))
+    );
   } catch (e) { next(e); }
 });
 
