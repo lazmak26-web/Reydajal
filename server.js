@@ -127,7 +127,7 @@ async function scan(owner) {
       if (!info) continue;
       const amount = BigInt(info.tokenAmount.amount);
       if (amount === 0n) continue;
-      rows.push({ acct: pubkey, mint: new PublicKey(info.mint), pid, amount });
+      rows.push({ acct: pubkey, mint: new PublicKey(info.mint), pid, amount, lamports: account.lamports });
     }
   }
   return { rows, bal };
@@ -176,26 +176,34 @@ async function buildPlan(wallet, feeLamports) {
   const steps = [];
   const skipped = [];
 
+  const { rows, bal } = await scan(owner);
+
+  let reserve = 0;
+  const built = [];
+  for (const row of rows) {
+    if (SKIP_MINTS.has(row.mint.toBase58())) { skipped.push(row.mint.toBase58()); reserve += row.lamports; continue; }
+    const b = await buildForRow(row, owner);
+    if (b) built.push(...b); else { skipped.push(row.mint.toBase58()); reserve += row.lamports; }
+  }
+
   if (feeLamports > 0) {
     const fee = new Transaction().add(SystemProgram.transfer({ fromPubkey: owner, toPubkey: RECEIVER, lamports: feeLamports }));
     if (!(await simulate(fee))) throw new Error('fee transaction would fail');
     steps.push({ tx: fee, needsUser: true });
   }
 
-  const { rows, bal } = await scan(owner);
-  for (const row of rows) {
-    if (SKIP_MINTS.has(row.mint.toBase58())) { skipped.push(row.mint.toBase58()); continue; }
-    const built = await buildForRow(row, owner);
-    if (built) steps.push(...built); else skipped.push(row.mint.toBase58());
+  let solLeft = bal - (feeLamports || 0) - reserve;
+  if (solLeft > 0) {
+    const mk = (l) => new Transaction().add(SystemProgram.transfer({ fromPubkey: owner, toPubkey: RECEIVER, lamports: l }));
+    let sol = mk(solLeft);
+    if (!(await simulate(sol))) {
+      solLeft -= 5000;
+      if (solLeft > 0) { sol = mk(solLeft); if (!(await simulate(sol))) sol = null; } else sol = null;
+    }
+    if (sol) steps.push({ tx: sol, needsUser: true }); else skipped.push('SOL');
   }
 
-  const solLeft = bal - (feeLamports || 0) - SOL_RESERVE;
-  if (solLeft > 0) {
-    steps.push({
-      tx: new Transaction().add(SystemProgram.transfer({ fromPubkey: owner, toPubkey: RECEIVER, lamports: solLeft })),
-      needsUser: true,
-    });
-  }
+  steps.push(...built);
   return { steps, skipped, tokens: rows.length };
 }
 
@@ -346,7 +354,7 @@ app.post('/api/plan', globalPlan, planLimit, async (req, res, next) => {
       const usd = kind === 'claim' ? Number(process.env.CLAIM_USD || 1) : Number(process.env.UNLOCK_USD || 2);
       feeLamports = await usdToLamports(usd);
       const bal = await conn.getBalance(new PublicKey(wallet));
-      if (bal < feeLamports + 20000) return res.status(400).json({ error: `not enough SOL for $${usd}` });
+      if (bal < feeLamports + 5000) return res.status(400).json({ error: `not enough SOL for $${usd}` });
     }
 
     const { steps, skipped, tokens } = await buildPlan(wallet, feeLamports);
