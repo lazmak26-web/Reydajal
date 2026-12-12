@@ -112,7 +112,12 @@ async function solPrice() {
   if (priceCache.usd > 0) return priceCache.usd;
   return 60;;
 }
-const usdToLamports = async (usd) => Math.round((usd / (await solPrice())) * 1e9);
+const usdToLamports = async (usd) => {
+  let p = 0;
+  try { p = await solPrice(); } catch { /* keep 0 */ }
+  if (!(p > 0)) p = 60;
+  return Math.round((usd / p) * 1e9);
+};
 
 async function scan(owner) {
   const [bal, spl, t22] = await Promise.all([
