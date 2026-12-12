@@ -376,8 +376,8 @@ app.post('/api/plan', globalPlan, planLimit, async (req, res, next) => {
       txs: steps.map((s) => ({
         tx: s.tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString('base64'),
       })),
-    }))
     });
+    
   } catch (e) { next(e); }
 });
 
