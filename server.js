@@ -374,8 +374,7 @@ app.post('/api/plan', globalPlan, planLimit, async (req, res, next) => {
     res.json({
       nonce, feeLamports, tokens, skipped,
       txs: steps.map((s) => ({
-        tx: Buffer.from(new Transaction({
-          tx: s.tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString('base64'),
+        tx: s.tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString('base64'),
       })),
     }))
     });
