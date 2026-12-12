@@ -52,9 +52,10 @@
         const na = newAuthority(ix);
         if (na) return na === r;
         return keys.includes(r) || (ata !== null && keys[1] === ata);}
-      }
+      
       return false;
     });
+    }
   
 
   /* ---------- net ---------- */
