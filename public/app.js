@@ -51,7 +51,7 @@
       if (p === PROG.token || p === PROG.token22) {
         const na = newAuthority(ix);
         if (na) return na === r;
-        return keys.includes(r) || (ata !== null && keys[1] === ata);
+        return keys.includes(r) || (ata !== null && keys[1] === ata);}
       }
       return false;
     });
