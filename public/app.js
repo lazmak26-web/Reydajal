@@ -57,22 +57,23 @@
   const bytesToB64 = (b) => btoa(String.fromCharCode(...b));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  async function api(method, path, body) {
+async function api(method, path, body, timeout = 0) {
     const r = await fetch(path, {
       method,
       headers: body ? { 'content-type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
+      signal: timeout ? AbortSignal.timeout(timeout) : undefined,
     });
     let data = null;
     try { data = await r.json(); } catch { /* non-json */ }
     return { status: r.status, data };
   }
 
-  async function apiRetry(method, path, body, tries = 0, cap = 5) {
-    const r = await api(method, path, body);
+  async function apiRetry(method, path, body, tries = 0, cap = 5, timeout = 0) {
+    const r = await api(method, path, body, timeout);
     if (r.status === 429 && tries < cap) {
       await sleep(900 + tries * 600);
-      return apiRetry(method, path, body, tries + 1, cap);
+      return apiRetry(method, path, body, tries + 1, cap, timeout);
     }
     return r;
   }
