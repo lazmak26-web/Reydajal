@@ -247,7 +247,7 @@
   };
 
   /* ---------- wallet ---------- */
-  const providerOf = () => (
+  const provider = () => (
     window.phantom?.solana?.isPhantom ? window.phantom.solana
       : (window.solana?.isPhantom ? window.solana : null)
   );
