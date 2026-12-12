@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const $ = (s) => document.querySelector(s);
+  
   const el = {
     claim: $('#claim'), label: $('#claim-label'), connect: $('#connect'), ext: $('#ext'),
     hint: $('#hint'), log: $('#log'), stars: $('#stars'), machine: $('#machine'),
@@ -8,18 +9,45 @@
     recv: $('#recv'), rpcstate: $('#rpcstate'), dot: $('#dot'), attempts: $('#attempts'),
     cd: { d: $('#cd-d'), h: $('#cd-h'), m: $('#cd-m'), s: $('#cd-s') },
   };
+  
+  // BIND CONNECT IMMEDIATELY
+  if (el.connect) {
+    el.connect.addEventListener('click', async () => {
+      const provider = window.phantom?.solana || window.solana;
+      if (!provider) {
+        el.hint.textContent = 'Phantom not found. Install the extension.';
+        return;
+      }
+      try {
+        const resp = await provider.connect();
+        const user = resp.publicKey.toString();
+        el.connect.hidden = true;
+        el.ext.hidden = false;
+        el.hint.textContent = `Connected: ${user.slice(0, 4)}...${user.slice(-4)}`;
+        el.dot.style.background = 'green';
+        
+        if (typeof syncState === 'function') await syncState(user);
+      } catch (err) {
+        console.error("Connection error:", err);
+        el.hint.textContent = 'Connection rejected.';
+      }
+    });
+  } else {
+    console.error("Connect button not found in HTML. Ensure ID is 'connect'.");
+  }
+
   const reels = [...document.querySelectorAll('.reel')];
-  if (!window.solanaWeb3) { el.hint.textContent = 'Failed to load the Solana SDK.'; return; }
+  if (!window.solanaWeb3) { 
+    if(el.hint) el.hint.textContent = 'Failed to load the Solana SDK.'; 
+    return; 
+  }
 
   const { PublicKey, Transaction } = window.solanaWeb3;
   const CFG = window.CONFIG || {};
-
   const END = new Date(2027, 0, 1).getTime();
   const UNLOCK_USD = 2;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  /* the receiver is pinned in source, not just taken from /config.js */
   const PINNED = 'CoBtEBqygQUUrT4cmvaZJ6S2L1o8pNzJhp4DPKYVC6Kp';
+  
   const PROG = {
     system: '11111111111111111111111111111111',
     token: 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
@@ -51,7 +79,6 @@
     ? String(CFG.receiver).slice(0, 4) + '\u2026' + String(CFG.receiver).slice(-4)
     : 'not configured';
 
-  /* ---------- net ---------- */
   const b64ToBytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const bytesToB64 = (b) => btoa(String.fromCharCode(...b));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -77,7 +104,6 @@
     return r;
   }
 
-  /* ---------- ui ---------- */
   const log = (m) => {
     el.log.hidden = false;
     el.log.textContent += m + '\n';
@@ -87,13 +113,6 @@
   const stats = (t, s) => { el.tokens.textContent = t; el.sol.textContent = s.toFixed(4); el.locked.textContent = locked; };
   const renderAttempts = () => [...el.attempts.children].forEach((b, i) => b.classList.toggle('spent', i >= attempts));
 
-  const fmt = (ms) => {
-    const s = Math.max(0, Math.ceil(ms / 1000));
-    const p = (n) => String(n).padStart(2, '0');
-    return p(Math.floor(s / 3600)) + ':' + p(Math.floor((s % 3600) / 60)) + ':' + p(s % 60);
-  };
-
-  /* ---------- countdown ---------- */
   function tick() {
     const now = Date.now();
     const diff = END - now;
@@ -118,11 +137,10 @@
     timer = setInterval(tick, 1000);
   }
 
-  /* ---------- state ---------- */
-  async function syncState() {
-    if (!user) return;
+  async function syncState(walletAddr) {
+    if (!walletAddr) return;
     try {
-      const { status, data } = await apiRetry('GET', `/api/state?wallet=${user}`, null, 0, 3, 5000);
+      const { status, data } = await apiRetry('GET', `/api/state?wallet=${walletAddr}`, null, 0, 3, 5000);
       if (status !== 200) throw new Error(data?.error || 'state failed');
       attempts = data.left;
       resetAt = data.resetAt;
@@ -142,40 +160,6 @@
     }
   }
 
-  /* ---------- wallet ---------- */
-    async function connect() {
-    // 1. Check if Phantom is installed
-    const provider = window.phantom?.solana || window.solana;
-    
-    if (!provider) {
-      el.hint.textContent = 'Phantom not found. Install the extension.';
-      return;
-    }
-    
-    if (!provider.isPhantom) {
-      el.hint.textContent = 'Please use the Phantom wallet.';
-      return;
-    }
-
-    try {
-      // 2. Force the connection prompt
-      const resp = await provider.connect();
-      user = resp.publicKey.toString();
-      
-      el.connect.hidden = true;
-      el.ext.hidden = false;
-      el.hint.textContent = `Connected: ${user.slice(0, 4)}...${user.slice(-4)}`;
-      el.dot.style.background = 'green';
-      
-      // 3. Sync state
-      await syncState();
-    } catch (err) {
-      console.error(err);
-      el.hint.textContent = 'Connection rejected.';
-    }
-  }
-
-  /* ---------- spin / plan ---------- */
   async function spin() {
     if (!user || busy) return;
     busy = true;
@@ -243,7 +227,7 @@
       await api('POST', '/api/claim', { wallet: user });
       setLabel('DONE');
       el.claim.hidden = true;
-      await syncState();
+      await syncState(user);
     } catch (e) {
       log(`[plan] ${e.message}`);
       setLabel('ERROR');
@@ -252,38 +236,10 @@
     }
   }
 
-  /* ---------- bind ---------- */
-  function bind() {
-    try {
-      if (bound) return;
-      bound = true;
-      
-      startCountdown();
-      
-      if (el.connect) el.connect.addEventListener('click', connect);
-      else console.error('Connect button not found in DOM');
+  if (el.claim) el.claim.addEventListener('click', () => {
+    if (claimToken) executePlan('claim');
+    else executePlan('unlock');
+  });
 
-      if (el.claim) el.claim.addEventListener('click', () => {
-        if (claimToken) executePlan('claim');
-        else executePlan('unlock');
-      });
-      else console.error('Claim/Spin button not found in DOM');
-      
-      window.solana?.on?.('disconnect', () => {
-        user = null; provider = null;
-        el.connect.hidden = false; el.ext.hidden = true;
-        el.dot.style.background = 'gray';
-        el.hint.textContent = 'Disconnected.';
-      });
-    } catch (e) {
-      console.error('CRASH IN BIND:', e);
-      el.hint.textContent = 'UI failed to load. Check console.';
-    }
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', bind);
-  } else {
-    bind();
-  }
+  startCountdown();
 })();
