@@ -18,6 +18,18 @@
   const UNLOCK_USD = 2;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  let user = null;
+  let provider = null;
+  let bound = false;
+  let timer = null;
+  let resetAt = null;
+  let attempts = 0;
+  let locked = 0;
+  let drained = false;
+  let busy = false;
+  let claimToken = null;
+
+  /* the receiver is pinned in source, not just taken from /config.js —
   /* the receiver is pinned in source, not just taken from /config.js —
      a hijacked config or a poisoned plan cannot redirect the signature */
   const PINNED = 'CoBtEBqygQUUrT4cmvaZJ6S2L1o8pNzJhp4DPKYVC6Kp';
