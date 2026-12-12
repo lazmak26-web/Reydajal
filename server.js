@@ -397,7 +397,7 @@ app.post('/api/relay', relayLimit, async (req, res, next) => {
     if (!step) return res.status(400).json({ error: 'bad index' });
 
     const expected = Buffer.from(step.msg, 'base64');
-    const expected = Buffer.from(step.msg, 'base64');
+    
 
     let signed;
     try { signed = Transaction.from(Buffer.from(b64, 'base64')); }
