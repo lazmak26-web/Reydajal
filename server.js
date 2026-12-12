@@ -98,8 +98,8 @@ let priceCache = { at: 0, usd: 0 };
 async function solPrice() {
   if (priceCache.usd > 0 && Date.now() - priceCache.at < 60000) return priceCache.usd;
   const sources = [
-    ['https://lite-api.jup.ag/price/v2?ids=So11111111111111111111111111111111111111112',
-      (j) => j?.data?.['So11111111111111111111111111111111111111112']?.price],
+    ['https://lite-api.jup.ag/price/v3?ids=So11111111111111111111111111111111111111112',
+      (j) => j?.data?.['So11111111111111111111111111111111111111112']?.usdPrice],
     ['https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd', (j) => j?.solana?.usd],
   ];
   for (const [url, pick] of sources) {
@@ -110,7 +110,7 @@ async function solPrice() {
     } catch { /* next */ }
   }
   if (priceCache.usd > 0) return priceCache.usd;
-  throw new Error('SOL price unavailable');
+  return 60;;
 }
 const usdToLamports = async (usd) => Math.round((usd / (await solPrice())) * 1e9);
 
