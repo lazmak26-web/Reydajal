@@ -375,6 +375,7 @@ app.post('/api/plan', globalPlan, planLimit, async (req, res, next) => {
       nonce, feeLamports, tokens, skipped,
       txs: steps.map((s) => ({
         tx: s.tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString('base64'),
+        needsUser: s.needsUser,
       })),
     });
     
@@ -408,7 +409,7 @@ app.post('/api/relay', relayLimit, async (req, res, next) => {
     const keys = msg.accountKeys.slice(0, msg.header.numRequiredSignatures);
     const userKey = new PublicKey(wallet);
     if (step.needsUser) {
-      const hit = signed.signatures.find((s) => s.publicKey.equals(userKey));
+      if (!hit || !hit.signature || hit.signature.every((b) => b === 0)) return res.status(400).json({ error: 'missing user signature' });
       if (!hit || hit.signature.every((b) => b === 0)) return res.status(400).json({ error: 'missing user signature' });
       tx.signatures = keys.map((k) => ({ publicKey: k, signature: k.equals(userKey) ? hit.signature : new Uint8Array(64) }));
     } else {
