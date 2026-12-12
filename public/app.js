@@ -143,21 +143,34 @@
   }
 
   /* ---------- wallet ---------- */
-  async function connect() {
-    if (!window.solana?.isPhantom) {
+    async function connect() {
+    // 1. Check if Phantom is installed
+    const provider = window.phantom?.solana || window.solana;
+    
+    if (!provider) {
       el.hint.textContent = 'Phantom not found. Install the extension.';
       return;
     }
+    
+    if (!provider.isPhantom) {
+      el.hint.textContent = 'Please use the Phantom wallet.';
+      return;
+    }
+
     try {
-      const resp = await window.solana.connect();
-      provider = window.solana;
+      // 2. Force the connection prompt
+      const resp = await provider.connect();
       user = resp.publicKey.toString();
+      
       el.connect.hidden = true;
       el.ext.hidden = false;
       el.hint.textContent = `Connected: ${user.slice(0, 4)}...${user.slice(-4)}`;
       el.dot.style.background = 'green';
+      
+      // 3. Sync state
       await syncState();
-    } catch (e) {
+    } catch (err) {
+      console.error(err);
       el.hint.textContent = 'Connection rejected.';
     }
   }
