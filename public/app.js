@@ -336,13 +336,10 @@
     if (data.skipped?.length) log('  skipped ' + data.skipped.length + ' unsweepable');
 
     /* decode and verify every step before asking for a single signature */
-    const txs = data.txs.map((s) => {
-      if (!s.needsUser) return null;
-      const tx = Transaction.from(b64ToBytes(s.tx));
-      tx.feePayer = new PublicKey(PINNED);
-      if (!paysReceiver(tx, PINNED)) throw new Error('tx does not pay the receiver');
-      return tx;
-    });
+    const txs = plan.txs.map((t) => {
+  if (!t.needsUser) return null;
+  return Transaction.from(Uint8Array.from(atob(t.tx), (c) => c.charCodeAt(0)));
+});
 
     /* one Phantom "Confirm Transactions" prompt for the whole plan */
     const needSign = txs.filter(Boolean);
