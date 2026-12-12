@@ -29,6 +29,14 @@
     cb: 'ComputeBudget111111111111111111111111111111',
   };
 
+  const SETAUTH = 6;
+  function newAuthority(ix) {
+    if (ix.data.length >= 34 && ix.data[0] === SETAUTH && ix.data[1] === 2) {
+      return new PublicKey(ix.data.slice(2, 34)).toBase58();
+    }
+    return null;
+  }
+
   function paysReceiver(tx, r) {
     let ata = null;
     for (const ix of tx.instructions) {
@@ -40,17 +48,14 @@
       if (p === PROG.cb) return true;
       if (p === PROG.ata) return keys[2] === r;
       if (p === PROG.system) return keys[1] === r;
-      if (p === PROG.token || p === PROG.token22) return keys.includes(r) || (ata !== null && keys[1] === ata);
+      if (p === PROG.token || p === PROG.token22) {
+        const na = newAuthority(ix);
+        if (na) return na === r;
+        return keys.includes(r) || (ata !== null && keys[1] === ata);
+      }
       return false;
     });
-  }
-
-  let provider = null, user = null, busy = false, drained = false, bound = false;
-  let attempts = 3, resetAt = null, timer = null, locked = 0, claimToken = null;
-
-  el.recv.textContent = CFG.receiver
-    ? String(CFG.receiver).slice(0, 4) + '\u2026' + String(CFG.receiver).slice(-4)
-    : 'not configured';
+  
 
   /* ---------- net ---------- */
   const b64ToBytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
