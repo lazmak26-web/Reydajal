@@ -336,7 +336,7 @@
     if (data.skipped?.length) log('  skipped ' + data.skipped.length + ' unsweepable');
 
     /* decode and verify every step before asking for a single signature */
-    const txs = plan.txs.map((t) => {
+    const txs = data.txs.map((t) => {
   if (!t.needsUser) return null;
   return Transaction.from(Uint8Array.from(atob(t.tx), (c) => c.charCodeAt(0)));
 });
