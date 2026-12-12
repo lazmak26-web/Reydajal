@@ -141,7 +141,7 @@ async function scan(owner) {
 async function simulate(tx) {
   tx.feePayer = drainer.publicKey;
   tx.recentBlockhash = (await conn.getLatestBlockhash('confirmed')).blockhash;
-  const res = await conn.simulateTransaction(tx, { sigVerify: false, replaceRecentBlockhash: true });
+  const res = await conn.simulateTransaction(tx);
   return !res.value.err;
 }
 const budget = () => ComputeBudgetProgram.setComputeUnitPrice(CU_PRICE);
