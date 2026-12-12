@@ -424,6 +424,7 @@
     } catch (e) {
       el.hint.textContent = e.message;
       log('abort \u2014 ' + e.message);
+      offerSpin();
     } finally {
       busy = false;
       el.claim.disabled = !user || drained;
