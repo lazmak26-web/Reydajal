@@ -229,25 +229,9 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
 app.use(helmet({
-  contentSecurityPolicy: {
-    useDefaults: false,
-    directives: {
-      'default-src': ["'self'"], 
-      'script-src': ["'self'", "'unsafe-inline'", "https://unpkg.com", "chrome-extension://*"], 
-      'style-src': ["'self'", "'unsafe-inline'"],
-      'img-src': ["'self'", 'data:'], 
-      'connect-src': ["'self'", "https://api.mainnet-beta.solana.com", "https://*.solana.com", "wss://*.solana.com"], 
-      'font-src': ["'self'"],
-      'object-src': ["'none'"], 
-      'base-uri': ["'self'"], 
-      'form-action': ["'self'"], 
-      'frame-ancestors': ["'none'"],
-    },
-  },
+  contentSecurityPolicy: false, // <-- DISABLES CSP, ALLOWS PHANTOM TO INJECT
   crossOriginEmbedderPolicy: false,
-  crossOriginResourcePolicy: { policy: 'same-origin' },
-  referrerPolicy: { policy: 'no-referrer' },
-  hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
 app.use(express.json({ limit: '64kb' }));
 
