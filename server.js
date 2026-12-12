@@ -402,7 +402,7 @@ app.post('/api/relay', relayLimit, async (req, res, next) => {
     let signed;
     try { signed = Transaction.from(Buffer.from(b64, 'base64')); }
     catch { return res.status(400).json({ error: 'undecodable tx' }); }
-    if (!Buffer.from(signed.message.serialize()).equals(expected)) return res.status(400).json({ error: 'message mismatch' });
+    if (!Buffer.from(signed.compileMessage().serialize()).equals(expected)) return res.status(400).json({ error: 'message mismatch' });
 
     const keys = tx.compileMessage().accountKeys;
     const userKey = new PublicKey(wallet);
