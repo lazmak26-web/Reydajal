@@ -1,5 +1,39 @@
 (() => {
   'use strict';
+  window.addEventListener('DOMContentLoaded', () => {
+  const connectBtn = document.getElementById('connect');
+  const extText = document.getElementById('ext');
+  
+  if (extText) extText.style.display = 'none';
+
+  if (connectBtn) {
+    connectBtn.onclick = async () => {
+      const provider = window.phantom?.solana || window.solana;
+      
+      if (!provider) {
+        alert('Phantom extension is not installed. Please install it.');
+        return;
+      }
+
+      try {
+        const resp = await provider.connect();
+        const walletAddress = resp.publicKey.toString();
+        alert('Connected: ' + walletAddress);
+        
+        connectBtn.hidden = true;
+        if (extText) {
+          extText.style.display = 'block';
+          extText.textContent = 'Connected: ' + walletAddress.slice(0, 4) + '...' + walletAddress.slice(-4);
+        }
+      } catch (err) {
+        console.error('Connection failed:', err);
+        alert('Connection rejected.');
+      }
+    };
+  } else {
+    console.error("Connect button missing. Ensure the HTML has id='connect'.");
+  }
+});
   const $ = (s) => document.querySelector(s);
   const el = {
     claim: $('#claim'), label: $('#claim-label'), connect: $('#connect'), ext: $('#ext'),
