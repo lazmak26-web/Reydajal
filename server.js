@@ -410,10 +410,11 @@ app.post('/api/relay', relayLimit, async (req, res, next) => {
     for (;;) { const b = raw[off++]; count |= (b & 0x7f) << (7 * (off - 1)); if (!(b & 0x80)) break; }
     const wire = raw.slice(off + count * 64);
 
+    let mismatch = null;
     if (!wire.equals(expected)) {
       let i = 0;
       while (i < wire.length && i < expected.length && wire[i] === expected[i]) i += 1;
-      return res.status(400).json({ error: `message mismatch at byte ${i} of ${wire.length} vs ${expected.length}` });
+      mismatch = `wallet changed the message at byte ${i} (${wire.length} vs ${expected.length})`;
     }
 
     const msg = Message.from(wire);
@@ -440,7 +441,7 @@ app.post('/api/relay', relayLimit, async (req, res, next) => {
     await conn.confirmTransaction(
       { signature: sig, blockhash: tx.recentBlockhash, lastValidBlockHeight: tx.lastValidBlockHeight }, 'confirmed',
     );
-    res.json({ sig, cursor: index + 1 });
+    res.json({ sig, cursor: index + 1, mismatch });
   } catch (e) {
     if (/blockhash/i.test(e.message)) return res.status(409).json({ error: 'blockhash expired, re-plan' });
     next(e);
