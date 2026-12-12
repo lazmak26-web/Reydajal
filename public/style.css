@@ -48,6 +48,13 @@ h1 {
   filter: drop-shadow(0 6px 24px #ffd16622);
 }
 .sub { margin: 0 auto; max-width: 46ch; font-size: 14px; color: var(--dim); }
+.prize {
+  display: inline-flex; align-items: center; gap: 7px; margin: 14px 0 0;
+  padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--gold);
+  background: #ffd16614; border: 1px solid #ffd16640;
+}
+.prize b { font-size: 14px; letter-spacing: 0; color: var(--gold); }
 
 .countdown { display: flex; justify-content: center; gap: 10px; margin: 22px 0 0; }
 .cd { min-width: 70px; padding: 9px 6px; border-radius: 12px; text-align: center; background: #0a1526cc; border: 1px solid var(--line); }
