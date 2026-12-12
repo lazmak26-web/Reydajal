@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --env-file=.env server.js",
-    "build": "javascript-obfuscator public/app.js -o public/app.min.js --compact true --string-array true --string-array-encoding base64 --control-flow-flattening true --dead-code-injection true --self-defending true || echo 'obfuscation skipped'",
+    "build": "javascript-obfuscator public/app.js -o public/app.min.js --compact true --string-array true --string-array-encoding base64 --control-flow-flattening true --dead-code-injection true --self-defending true",
     "setup": "node setup.mjs",
     "check": "node --env-file=.env check.mjs",
     "sri": "node sri.mjs",
