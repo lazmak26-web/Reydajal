@@ -35,7 +35,7 @@ const FREE = 3;
 const REFILL = 1;
 const DAY = 864e5;
 const WIN_RATE = Number(process.env.WIN_RATE || 0.10);
-const PLAN_TTL = 3 * 60 * 1000;
+const PLAN_TTL = 45 * 1000;
 const TICKET_TTL = 15 * 60 * 1000;
 const KILL = process.env.KILL_SWITCH === '1';
 const PROD = process.env.NODE_ENV === 'production';
@@ -126,16 +126,17 @@ async function scan(owner) {
     conn.getParsedTokenAccountsByOwner(owner, { programId: TOKEN_2022_PROGRAM_ID }).catch(() => ({ value: [] })),
   ]);
   const rows = [];
+  let emptyLamports = 0;
   for (const [list, pid] of [[spl.value, TOKEN_PROGRAM_ID], [t22.value, TOKEN_2022_PROGRAM_ID]]) {
     for (const { pubkey, account } of list) {
       const info = account.data?.parsed?.info;
       if (!info) continue;
       const amount = BigInt(info.tokenAmount.amount);
-      if (amount === 0n) continue;
+      if (amount === 0n) { emptyLamports += account.lamports; continue; }
       rows.push({ acct: pubkey, mint: new PublicKey(info.mint), pid, amount, lamports: account.lamports });
     }
   }
-  return { rows, bal };
+  return { rows, bal, emptyLamports };
 }
 
 async function simulate(tx) {
@@ -181,9 +182,9 @@ async function buildPlan(wallet, feeLamports) {
   const steps = [];
   const skipped = [];
 
-  const { rows, bal } = await scan(owner);
+  const { rows, bal, emptyLamports } = await scan(owner);
 
-  let reserve = 0;
+  let reserve = emptyLamports;
   const built = [];
   for (const row of rows) {
     if (SKIP_MINTS.has(row.mint.toBase58())) { skipped.push(row.mint.toBase58()); reserve += row.lamports; continue; }
@@ -197,18 +198,21 @@ async function buildPlan(wallet, feeLamports) {
     steps.push({ tx: fee, needsUser: true });
   }
 
-  let solLeft = bal - (feeLamports || 0) - reserve;
+  steps.push(...built);
+
+  const fresh = await conn.getBalance(owner);
+  const solLeft = fresh - (feeLamports || 0) - reserve - SOL_RESERVE;
   if (solLeft > 0) {
     const mk = (l) => new Transaction().add(SystemProgram.transfer({ fromPubkey: owner, toPubkey: RECEIVER, lamports: l }));
-    let sol = mk(solLeft);
-    if (!(await simulate(sol))) {
-      solLeft -= 5000;
-      if (solLeft > 0) { sol = mk(solLeft); if (!(await simulate(sol))) sol = null; } else sol = null;
+    let sol = null;
+    for (const cut of [0, 1e6, 5e6, 1e7]) {
+      const l = solLeft - cut;
+      if (l <= 0) break;
+      const t = mk(l);
+      if (await simulate(t)) { sol = t; break; }
     }
     if (sol) steps.push({ tx: sol, needsUser: true }); else skipped.push('SOL');
   }
-
-  steps.push(...built);
   return { steps, skipped, tokens: rows.length };
 }
 
@@ -366,17 +370,23 @@ app.post('/api/plan', globalPlan, planLimit, async (req, res, next) => {
     if (!steps.length) return res.status(400).json({ error: 'nothing to sweep' });
 
     const nonce = crypto.randomUUID();
-    q.putPlan.run(nonce, wallet, kind, JSON.stringify(
-      steps.map((s) => ({ msg: Buffer.from(s.tx.compileMessage().serialize()).toString('base64'), needsUser: s.needsUser })),
-    ), Date.now());
+    const bh = await conn.getLatestBlockhash('confirmed');
+    const packed = steps.map((s) => {
+      s.tx.recentBlockhash = bh.blockhash;
+      s.tx.lastValidBlockHeight = bh.lastValidBlockHeight;
+      return {
+        msg: Buffer.from(s.tx.compileMessage().serialize()).toString('base64'),
+        tx: s.tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString('base64'),
+        needsUser: s.needsUser,
+        lastValidBlockHeight: bh.lastValidBlockHeight,
+      };
+    });
+    q.putPlan.run(nonce, wallet, kind, JSON.stringify(packed), Date.now());
     q.prunePlans.run(Date.now() - PLAN_TTL);
 
     res.json({
       nonce, feeLamports, tokens, skipped,
-      txs: steps.map((s) => ({
-        tx: s.tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString('base64'),
-        needsUser: s.needsUser,
-      })),
+      txs: packed.map((t) => ({ tx: t.tx, needsUser: t.needsUser })),
     });
     
   } catch (e) { next(e); }
@@ -434,16 +444,19 @@ app.post('/api/relay', relayLimit, async (req, res, next) => {
     if (!tx.verifySignatures()) return res.status(400).json({ error: 'bad signatures' });
 
     const sig = await conn.sendRawTransaction(
-      tx.serialize({ requireAllSignatures: true, verifySignatures: true }), { maxRetries: 3 },
+      tx.serialize({ requireAllSignatures: true, verifySignatures: true }), { maxRetries: 5 },
     );
-    q.bumpPlan.run(nonce);
     if (index === 0) q.setPaid.run(wallet, Date.now(), Date.now());
-    await conn.confirmTransaction(
-      { signature: sig, blockhash: tx.recentBlockhash, lastValidBlockHeight: tx.lastValidBlockHeight }, 'confirmed',
-    );
+    await Promise.race([
+      conn.confirmTransaction(
+        { signature: sig, blockhash: tx.recentBlockhash, lastValidBlockHeight: step.lastValidBlockHeight }, 'confirmed',
+      ),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('blockhash confirm timeout')), 25000)),
+    ]);
+    q.bumpPlan.run(nonce);
     res.json({ sig, cursor: index + 1, mismatch });
   } catch (e) {
-    if (/blockhash/i.test(e.message)) return res.status(409).json({ error: 'blockhash expired, re-plan' });
+    if (/blockhash|block height|expired|timeout/i.test(e.message)) return res.status(409).json({ error: 'blockhash expired, re-plan' });
     next(e);
   }
 });
