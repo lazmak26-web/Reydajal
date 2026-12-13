@@ -451,6 +451,13 @@ app.post('/api/relay', relayLimit, async (req, res, next) => {
     const tx = Transaction.populate(msg, msg.accountKeys.slice(0, need).map((k) => (userSig && k.equals(userKey) ? bs58.encode(userSig) : ZERO)));
     tx.partialSign(drainer);
     if (!tx.verifySignatures()) return res.status(400).json({ error: 'bad signatures' });
+    const sim = await conn.simulateTransaction(tx);
+    if (sim.value.err) {
+      const logs = sim.value.logs || [];
+      console.error(`relay ${nonce} step ${index} preflight ${JSON.stringify(sim.value.err)} :: ${logs.join(' | ')}`);
+      q.bumpPlan.run(nonce);
+      return res.status(409).json({ error: logs[0] || JSON.stringify(sim.value.err), stepFailed: true });
+    }
 
     const sig = await conn.sendRawTransaction(
       tx.serialize({ requireAllSignatures: true, verifySignatures: true }), { maxRetries: 5 },
