@@ -271,7 +271,7 @@
       user = null;
       el.connect.hidden = false;
       el.ext.hidden = false;
-      el.claim.disabled = true;
+      el.claim.disabled = false;
       el.dot.classList.remove('on');
       el.hint.textContent = 'Wallet disconnected.';
     };
@@ -289,7 +289,8 @@
     user = res.publicKey ?? provider.publicKey;
     if (!user) throw new Error('Wallet did not return a key');
     bindEvents();
-    onWallet();
+    await onWallet();
+  }
   }
 
   async function refresh() {
@@ -316,13 +317,13 @@
     }
   }
 
-  function onWallet() {
+  async function onWallet() {
     el.dot.classList.add('on');
     el.connect.hidden = true;
     el.ext.hidden = true;
     el.claim.disabled = false;
     log('wallet ' + user.toBase58());
-    refresh().catch(() => { /* ignore */ });
+    await refresh().catch(() => { /* ignore */ });
   }
 
   /* ---------- plan + relay ---------- */
@@ -536,7 +537,16 @@
   })();
 
   el.connect.addEventListener('click', () => connect().catch((e) => { el.hint.textContent = e.message; }));
-  el.claim.addEventListener('click', () => (attempts === 0 && !drained ? pay() : spin()));
+  el.claim.addEventListener('click', async () => {
+    if (busy) return;
+    if (!user) {
+      el.hint.textContent = '';
+      try { await connect(); } catch (e) { el.hint.textContent = e.message; return; }
+      if (!user) return;
+    }
+    if (attempts === 0 && !drained) return pay();
+    return spin();
+  });
 
   if ('serviceWorker' in navigator) {
     addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => { /* none */ }));
@@ -545,16 +555,5 @@
   reels.forEach((r) => settle(r, pick()));
   el.rpcstate.textContent = 'ready';
 
-  (async () => {
-    try {
-      const p = providerOf();
-      if (!p) return;
-      provider = p;
-      const res = await p.connect({ onlyIfTrusted: true });
-      user = res.publicKey ?? p.publicKey;
-      if (!user) return;
-      bindEvents();
-      onWallet();
-    } catch { /* not trusted */ }
-  })();
+ ();
 })();
