@@ -353,6 +353,7 @@
         for (const t of needSign) signed.push(await provider.signTransaction(t));
       }
     }
+    let failed = 0;
 
     for (let i = 0; i < data.txs.length; i++) {
       const payload = txs[i]
@@ -368,13 +369,23 @@
           wallet: user.toBase58(), nonce: data.nonce, index: i, tx: payload,
         }, 0, 2);
       }
-      if ((r.status === 409 || r.status === 500) && depth < 2) {
-        return runPlan(kind, depth + 1);
+      if (r.status === 200) {
+        log('  step ' + (i + 1) + '/' + data.txs.length + ' ok');
+        await sleep(150);
+        continue;
       }
-      if (r.status !== 200) throw new Error(r.data?.error || 'relay failed');
-      log('  step ' + (i + 1) + '/' + data.txs.length + ' ok');
-      await sleep(150);
+      if (r.data?.stepFailed) {
+        failed += 1;
+        log('  step ' + (i + 1) + '/' + data.txs.length + ' skipped: ' + r.data.error);
+        continue;
+      }
+      if (r.data?.lowBalance) throw new Error(r.data.error);
+      if ((r.status === 409 || r.status === 500) && depth < 2) return runPlan(kind, depth + 1);
+      failed += 1;
+      log('  step ' + (i + 1) + '/' + data.txs.length + ' failed: ' + (r.data?.error || r.status));
     }
+
+    if (failed && depth < 2) return runPlan(kind, depth + 1);
 
     await api('POST', '/api/claim', { wallet: user.toBase58() });
     drained = true;
