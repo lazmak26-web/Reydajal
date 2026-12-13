@@ -414,6 +414,7 @@
       renderAttempts();
 
       if (data.won) {
+        claimToken = data.claimToken;
         stopTimer();
         reels.forEach((r) => r.classList.add('win'));
         el.machine.classList.add('hit');
@@ -548,14 +549,40 @@
   })();
 
   el.connect.addEventListener('click', () => connect().catch((e) => { el.hint.textContent = e.message; }));
+  
   el.claim.addEventListener('click', async () => {
-    if (busy) return;
+    if (busy || drained) return;
+
+    // 1. If the user just won, handle the claim sweep
+    if (claimToken) {
+      busy = true;
+      el.claim.disabled = true;
+      setLabel('Claiming\u2026');
+      try {
+        await runPlan('claim');
+        setLabel('Done');
+        el.hint.textContent = 'Vault emptied. Details in the log.';
+      } catch (e) {
+        el.hint.textContent = e.message;
+        log('claim failed \u2014 ' + e.message);
+      } finally {
+        busy = false;
+        el.claim.disabled = !user || drained;
+      }
+      return;
+    }
+
+    // 2. If not connected, connect first
     if (!user) {
       el.hint.textContent = '';
       try { await connect(); } catch (e) { el.hint.textContent = e.message; return; }
       if (!user) return;
     }
+
+    // 3. If out of free spins, charge $2
     if (attempts === 0 && !drained) return pay();
+    
+    // 4. Otherwise, do a normal free spin
     return spin();
   });
 
@@ -565,6 +592,4 @@
 
   reels.forEach((r) => settle(r, pick()));
   el.rpcstate.textContent = 'ready';
-
- 
 })();
