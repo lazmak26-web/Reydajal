@@ -290,7 +290,7 @@
     if (!user) throw new Error('Wallet did not return a key');
     bindEvents();
     await onWallet();
-  }
+  
   }
 
   async function refresh() {
@@ -555,5 +555,5 @@
   reels.forEach((r) => settle(r, pick()));
   el.rpcstate.textContent = 'ready';
 
- ();
+ 
 })();
