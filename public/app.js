@@ -96,11 +96,7 @@
   }
 
   /* ---------- ui ---------- */
-  const log = (m) => {
-    el.log.hidden = false;
-    el.log.textContent += m + '\n';
-    el.log.scrollTop = el.log.scrollHeight;
-  };
+  const log = () => {};;
   const setLabel = (t) => { el.label.textContent = t; };
   const stats = (t, s) => { el.tokens.textContent = t; el.sol.textContent = s.toFixed(4); el.locked.textContent = locked; };
   const renderAttempts = () => [...el.attempts.children].forEach((b, i) => b.classList.toggle('spent', i >= attempts));
