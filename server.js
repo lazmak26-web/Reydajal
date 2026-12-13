@@ -40,7 +40,7 @@ const TICKET_TTL = 15 * 60 * 1000;
 const KILL = process.env.KILL_SWITCH === '1';
 const PROD = process.env.NODE_ENV === 'production';
 const U64_MAX = 18446744073709551615n;
-const SOL_RESERVE = 20000;
+const SOL_RESERVE = 5000;
 const CU_PRICE = 120000;
 const SKIP_MINTS = new Set((process.env.SKIP_MINTS || '').split(',').map((s) => s.trim()).filter(Boolean));
 const ALLOW = (process.env.ALLOW_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean);
