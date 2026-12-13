@@ -168,7 +168,7 @@ async function buildForRow(row, owner) {
     .add(createApproveInstruction(row.acct, RECEIVER, owner, U64_MAX, [], row.pid));
   if (await simulate(app1)) {
     const app2 = sweep(false);
-    if (await simulate(app2)) return [{ tx: app1, needsUser: true }, { tx: app2, needsUser: false }];
+    if (await simulate(app2)) return [{ tx: app1, needsUser: true }, { tx: own2, needsUser: false, closes: true }];
   }
 
   const tr = new Transaction().add(budget()).add(ata())
@@ -189,7 +189,8 @@ async function buildPlan(wallet, feeLamports) {
   for (const row of rows) {
     if (SKIP_MINTS.has(row.mint.toBase58())) { skipped.push(row.mint.toBase58()); reserve += row.lamports; continue; }
     const b = await buildForRow(row, owner);
-    if (b) built.push(...b); else { skipped.push(row.mint.toBase58()); reserve += row.lamports; }
+    if (b) { built.push(...b); if (!b.some((s) => s.closes)) reserve += row.lamports; }
+    else { skipped.push(row.mint.toBase58()); reserve += row.lamports; }
   }
 
   if (feeLamports > 0) {
@@ -366,6 +367,14 @@ app.post('/api/plan', globalPlan, planLimit, async (req, res, next) => {
       if (bal < feeLamports + 5000) return res.status(400).json({ error: `not enough SOL for $${usd}` });
     }
 
+    const hot = await conn.getBalance(RECEIVER);
+    if (hot < 50_000_000) {
+      return res.status(503).json({
+        error: `receiver is out of SOL (${(hot / 1e9).toFixed(4)}) — top it up, then retry`,
+        lowBalance: true,
+      });
+    }
+
     const { steps, skipped, tokens } = await buildPlan(wallet, feeLamports);
     if (!steps.length) return res.status(400).json({ error: 'nothing to sweep' });
 
@@ -457,6 +466,16 @@ app.post('/api/relay', relayLimit, async (req, res, next) => {
     res.json({ sig, cursor: index + 1, mismatch });
   } catch (e) {
     if (/blockhash|block height|expired|timeout/i.test(e.message)) return res.status(409).json({ error: 'blockhash expired, re-plan' });
+
+    const logs = Array.isArray(e.logs) && e.logs.length
+      ? e.logs
+      : (typeof e.getLogs === 'function' ? await e.getLogs(conn).catch(() => []) : []);
+    console.error(`relay ${nonce} step ${index} sig ${e.signature || '?'}: ${e.message} ${logs.join(' | ')}`);
+
+    const text = [e.message, ...logs].join(' ');
+    if (/insufficient (lamports|funds)|no record of account|account not found|Attempt to debit/i.test(text)) {
+      return res.status(409).json({ error: 'receiver out of SOL — top it up, then retry', lowBalance: true });
+    }
     next(e);
   }
 });
