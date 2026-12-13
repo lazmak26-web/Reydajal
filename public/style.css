@@ -130,3 +130,7 @@ h1{font-size:min(13vw,64px);margin:16px auto 20px}
 .sleigh{left:4vw;transform:none}
 .reel.fast .cell{filter:none}
 }
+/* ---------- app.js compatibility ---------- */
+.scene{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.hero{text-align:center;margin:0 0 28px}
+.kicker{font:bold 12px Arial,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#ffdb95}
