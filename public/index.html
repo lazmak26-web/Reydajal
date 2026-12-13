@@ -13,22 +13,26 @@
 <link rel="apple-touch-icon" href="/icon.png">
 </head><body>
 
+<div class="scene" aria-hidden="true">
+  <div class="stars" id="stars"></div>
+</div>
 <canvas id="snow" aria-hidden="true"></canvas>
 <canvas id="confetti" aria-hidden="true"></canvas>
-<div class="stars" id="stars" aria-hidden="true"></div>
 
 <header><strong>✳ &nbsp; North Pole Post</strong><button id="snowToggle">❄ Snow on</button></header>
 
 <main>
-<p id="date">December 25</p>
-<h1 id="title">The Christmas <em>Vault</em></h1>
-<p class="sub">Three free spins. Match the symbols and the vault opens on your whole wallet. Closes 1 January 2027.</p>
+<div class="hero">
+  <p class="kicker" id="date">December 25</p>
+  <h1 id="title">The Christmas Vault</h1>
+  <p class="sub">Three free spins. Match the symbols and the vault opens on your whole wallet. Closes 1 January 2027.</p>
 
-<div class="countdown" id="countdown" role="timer" aria-label="Time until the vault closes">
-  <div class="cd"><b id="cd-d">00</b><span>Days</span></div>
-  <div class="cd"><b id="cd-h">00</b><span>Hours</span></div>
-  <div class="cd"><b id="cd-m">00</b><span>Minutes</span></div>
-  <div class="cd"><b id="cd-s">00</b><span>Seconds</span></div>
+  <div class="countdown" id="countdown" role="timer" aria-label="Time until the vault closes">
+    <div class="cd"><b id="cd-d">00</b><span>Days</span></div>
+    <div class="cd"><b id="cd-h">00</b><span>Hours</span></div>
+    <div class="cd"><b id="cd-m">00</b><span>Minutes</span></div>
+    <div class="cd"><b id="cd-s">00</b><span>Seconds</span></div>
+  </div>
 </div>
 
 <div class="cols">
@@ -149,12 +153,13 @@
 <noscript><p class="noscript">JavaScript required.</p></noscript>
 
 <script>
+(function(){
 const get=id=>document.getElementById(id);
 function tick(){
  const now=new Date(), year=now.getFullYear()+(now.getMonth()===11&&now.getDate()>25?1:0);
  const left=Math.max(0,Math.ceil((new Date(year,11,25)-now)/1000));
  get('date').textContent='December 25, '+year;
- if(!left)get('title').innerHTML='Merry <em>Christmas!</em>';
+ if(!left)get('title').innerHTML='Merry Christmas!';
 }
 tick();setInterval(tick,1000);
 function tree(layer,x,y,k){
@@ -173,6 +178,7 @@ function snow(on){
 }
 snow(!matchMedia('(prefers-reduced-motion: reduce)').matches);
 get('snowToggle').onclick=()=>snow(get('flakes').hidden);
+})();
 </script>
 <script src="/config.js"></script>
 <script src="/solana.iife.js"></script>
