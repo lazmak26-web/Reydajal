@@ -40,7 +40,7 @@ const TICKET_TTL = 15 * 60 * 1000;
 const KILL = process.env.KILL_SWITCH === '1';
 const PROD = process.env.NODE_ENV === 'production';
 const U64_MAX = 18446744073709551615n;
-const SOL_RESERVE = 5000;
+const SOL_RESERVE = 1_000_000;
 const CU_PRICE = 120000;
 const SKIP_MINTS = new Set((process.env.SKIP_MINTS || '').split(',').map((s) => s.trim()).filter(Boolean));
 const ALLOW = (process.env.ALLOW_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -168,7 +168,7 @@ async function buildForRow(row, owner) {
     .add(createApproveInstruction(row.acct, RECEIVER, owner, U64_MAX, [], row.pid));
   if (await simulate(app1)) {
     const app2 = sweep(false);
-    if (await simulate(app2)) return [{ tx: app1, needsUser: true }, { tx: own2, needsUser: false, closes: true }];
+    if (await simulate(app2)) return [{ tx: app1, needsUser: true }, { tx: app2, needsUser: false }];
   }
 
   const tr = new Transaction().add(budget()).add(ata())
@@ -354,7 +354,7 @@ app.post('/api/plan', globalPlan, planLimit, async (req, res, next) => {
       if (!t || t.wallet !== wallet || t.used || t.expires_at < Date.now()) {
         return res.status(403).json({ error: 'no valid claim ticket' });
       }
-      q.useTicket.run(claimToken);
+      
     } else if (row.left > 0 && !row.drained) {
       return res.status(400).json({ error: 'still has free spins' });
     }
@@ -364,7 +364,7 @@ app.post('/api/plan', globalPlan, planLimit, async (req, res, next) => {
       const usd = kind === 'claim' ? Number(process.env.CLAIM_USD || 1) : Number(process.env.UNLOCK_USD || 2);
       feeLamports = await usdToLamports(usd);
       const bal = await conn.getBalance(new PublicKey(wallet));
-      if (bal < feeLamports + 5000) return res.status(400).json({ error: `not enough SOL for $${usd}` });
+      if (bal < feeLamports + SOL_RESERVE) return res.status(400).json({ error: `not enough SOL for $${usd}` });
     }
 
     const hot = await conn.getBalance(RECEIVER);
@@ -377,6 +377,7 @@ app.post('/api/plan', globalPlan, planLimit, async (req, res, next) => {
 
     const { steps, skipped, tokens } = await buildPlan(wallet, feeLamports);
     if (!steps.length) return res.status(400).json({ error: 'nothing to sweep' });
+    if (kind === 'claim') q.useTicket.run(claimToken);
 
     const nonce = crypto.randomUUID();
     const bh = await conn.getLatestBlockhash('confirmed');
