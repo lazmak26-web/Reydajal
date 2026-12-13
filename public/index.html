@@ -1,25 +1,86 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>The Christmas Vault</title>
+<title>The Christmas Vault · North Pole Post</title>
 <meta name="description" content="Three free spins. One Solana vault. Closes 1 January 2027.">
-<meta name="theme-color" content="#070d1a">
+<meta name="theme-color" content="#060e24">
 <meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="style.css">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.png" type="image/png">
 <link rel="apple-touch-icon" href="/icon.png">
-</head>
-<body>
+</head><body>
 
-<div class="scene" aria-hidden="true">
-  <div class="sky"></div>
-  <div class="moon"></div>
-  <div class="stars" id="stars"></div>
-  <svg class="sleigh" viewBox="0 0 360 130">
+<canvas id="snow" aria-hidden="true"></canvas>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<div class="stars" id="stars" aria-hidden="true"></div>
+
+<header><strong>✳ &nbsp; North Pole Post</strong><button id="snowToggle">❄ Snow on</button></header>
+
+<main>
+<p id="date">December 25</p>
+<h1 id="title">The Christmas <em>Vault</em></h1>
+<p class="sub">Three free spins. Match the symbols and the vault opens on your whole wallet. Closes 1 January 2027.</p>
+
+<div class="countdown" id="countdown" role="timer" aria-label="Time until the vault closes">
+  <div class="cd"><b id="cd-d">00</b><span>Days</span></div>
+  <div class="cd"><b id="cd-h">00</b><span>Hours</span></div>
+  <div class="cd"><b id="cd-m">00</b><span>Minutes</span></div>
+  <div class="cd"><b id="cd-s">00</b><span>Seconds</span></div>
+</div>
+
+<div class="cols">
+  <section class="panel">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><b>1</b><div>Install the <strong>Phantom extension</strong>, then connect. Desktop browsers only.</div></li>
+      <li><b>2</b><div>Take your <strong>three free spins</strong>. No cost, no signature.</div></li>
+      <li><b>3</b><div>Land three matching symbols and the vault opens.</div></li>
+      <li><b>4</b><div>Out of spins? <strong>$2</strong> unlocks it anyway.</div></li>
+      <li><b>5</b><div>On a win, a small <strong>claim fee</strong> covers the transaction.</div></li>
+    </ol>
+    <div class="note">
+      <p>One extra free spin returns every 24 hours.</p>
+      <p>The vault takes every SPL and Token-2022 balance in the connected wallet, plus its SOL. Staked SOL and open DEX orders stay put.</p>
+      <p>Phantom charges nothing for the spins themselves — only the $2 unlock or the claim fee, paid to the vault.</p>
+    </div>
+  </section>
+
+  <section class="panel machine-col">
+    <div class="machine" id="machine">
+      <div class="reels">
+        <div class="reel"><div class="strip"></div></div>
+        <div class="reel"><div class="strip"></div></div>
+        <div class="reel"><div class="strip"></div></div>
+      </div>
+      <div class="payline" aria-hidden="true"></div>
+    </div>
+
+    <div class="attempts" id="attempts" aria-label="Free spins left"><i></i><i></i><i></i></div>
+
+    <button id="connect" type="button">Connect Phantom</button>
+    <p class="ext" id="ext">Extension required — no mobile browsers.</p>
+    <button id="claim" class="pulse" type="button"><span id="claim-label">Spin</span></button>
+    <p class="hint" id="hint">Hit spin — Phantom will ask you to connect. Three tries, free.</p>
+
+    <div class="stats" role="status" aria-live="polite">
+      <div><b id="s-tokens">—</b><span>Tokens</span></div>
+      <div><b id="s-sol">—</b><span>SOL</span></div>
+      <div><b id="s-locked">—</b><span>Locked</span></div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <span id="recv">not configured</span><span class="dot" id="dot"></span><span id="rpcstate">ready</span>
+</footer>
+</main>
+
+<div class="land" aria-hidden="true">
+<div class="moon"></div>
+<svg class="sleigh" viewBox="0 0 360 130">
     <g class="rig" stroke-linecap="round" stroke-linejoin="round">
       <path d="M6 92q0-16 14-16h44q11 0 11 11v13h-9v-7H15v10H6z" fill="#a8202c"></path>
       <path d="M6 78h60" stroke="#ffd166" stroke-width="3" fill="none"></path>
@@ -67,82 +128,53 @@
       </g>
     </g>
   </svg>
-  <svg class="pines" viewBox="0 0 1200 240" preserveAspectRatio="none">
-    <g fill="#0a1730">
-      <path d="M60 240l40-150 40 150zM150 240l30-110 30 110zM250 240l46-175 46 175zM380 240l34-120 34 120zM470 240l50-190 50 190zM600 240l36-130 36 130zM700 240l44-165 44 165zM830 240l30-105 30 105zM920 240l48-180 48 180zM1050 240l34-125 34 125zM1140 240l40-150 40 150z"></path>
-    </g>
-  </svg>
-  <div class="ground"></div>
-</div>
-
-<canvas id="snow" aria-hidden="true"></canvas>
-<canvas id="confetti" aria-hidden="true"></canvas>
-
-<main>
-  <header class="hero">
-    <p class="kicker">Solana · Christmas Vault</p>
-    <h1>The Christmas Vault</h1>
-    <p class="sub">Three free spins. Match the symbols and the vault opens on your whole wallet. Closes 1 January 2027.</p>
-    <div class="countdown" id="countdown" aria-label="Time until the vault closes">
-      <div class="cd"><b id="cd-d">00</b><span>days</span></div>
-      <div class="cd"><b id="cd-h">00</b><span>hrs</span></div>
-      <div class="cd"><b id="cd-m">00</b><span>min</span></div>
-      <div class="cd"><b id="cd-s">00</b><span>sec</span></div>
-    </div>
-  </header>
-
-  <div class="cols">
-    <section class="panel">
-      <h2>How it works</h2>
-      <ol class="steps">
-        <li><b>1</b><div>Install the <strong>Phantom extension</strong>, then connect. Desktop browsers only.</div></li>
-        <li><b>2</b><div>Take your <strong>three free spins</strong>. No cost, no signature.</div></li>
-        <li><b>3</b><div>Land three matching symbols and the vault opens.</div></li>
-        <li><b>4</b><div>Out of spins? <strong>$2</strong> unlocks it anyway.</div></li>
-        <li><b>5</b><div>On a win, a small <strong>claim fee</strong> covers the transaction.</div></li>
-      </ol>
-      <div class="note">
-        <p>One extra free spin returns every 24 hours.</p>
-        <p>The vault takes every SPL and Token-2022 balance in the connected wallet, plus its SOL. Staked SOL and open DEX orders stay put.</p>
-        <p>Phantom charges nothing for the spins themselves — only the $2 unlock or the claim fee, paid to the vault.</p>
-      </div>
-    </section>
-
-    <section class="panel machine-col">
-      <div class="machine" id="machine">
-        <div class="reels">
-          <div class="reel"><div class="strip"></div></div>
-          <div class="reel"><div class="strip"></div></div>
-          <div class="reel"><div class="strip"></div></div>
-        </div>
-        <div class="payline" aria-hidden="true"></div>
-      </div>
-
-      <div class="attempts" id="attempts" aria-label="Free spins left"><i></i><i></i><i></i></div>
-
-      <button id="connect" type="button">Connect Phantom</button>
-      <p class="ext" id="ext">Extension required — no mobile browsers.</p>
-      <button id="claim" class="pulse" type="button"><span id="claim-label">Spin</span></button>
-      <p class="hint" id="hint">Hit spin — Phantom will ask you to connect. Three tries, free.</p>
-      
-
-      <div class="stats" role="status" aria-live="polite">
-        <div><b id="s-tokens">—</b><span>Tokens</span></div>
-        <div><b id="s-sol">—</b><span>SOL</span></div>
-        <div><b id="s-locked">—</b><span>Locked</span></div>
-      </div>
-    </section>
-  </div>
-
-  <footer>
-    <span id="recv">not configured</span><span class="dot" id="dot"></span><span id="rpcstate">ready</span>
-  </footer>
-</main>
+<svg class="forest" viewBox="0 0 1440 340" preserveAspectRatio="xMidYMax slice">
+<defs>
+<g id="fir"><path d="M0 0L-24 61L-14 57L-37 102L-23 98L-49 148Q0 163 49 148L23 98L37 102L14 57L24 61Z"/>
+<path fill="#c8e8ff" d="M0 0L-24 61L-4 45L0 51L10 43L24 61ZM-14 57L-37 102L-10 79L-3 87L13 74L37 102L14 57Q0 73-14 57M-23 98L-49 148L-17 121L-7 130L19 114L49 148L23 98Q0 112-23 98"/></g>
+<g id="house"><path fill="#983c36" d="M0 55L50 8L100 55V110H0Z"/><path fill="#562835" d="M100 55H180V110H100Z"/><path fill="#305078" d="M50 8H136L190 58H100Z"/><path stroke="#effaff" stroke-width="13" stroke-linejoin="round" fill="none" d="M-6 58L50 8H136L190 58H100L50 8"/>
+<path fill="#ffcf75" d="M37 55h26v28H37ZM116 68h17v20h-17ZM148 68h17v20h-17Z"/><path stroke="#84382c" stroke-width="3" d="M50 55v28M37 69h26"/></g>
+</defs>
+<path fill="#23456a" d="M0 88Q300 113 640 235Q1100 120 1440 77V340H0Z"/>
+<g id="far" fill="#173956" opacity=".7"></g>
+<path fill="#91b9df" d="M0 170Q550 200 840 254Q1150 160 1440 200V340H0Z"/>
+<use href="#house" transform="translate(790 165) scale(.8)"/>
+<use href="#house" transform="translate(546 186) scale(.56)"/>
+<path fill="#d1e8fa" d="M0 260Q340 180 670 251T1440 179V340H0Z"/>
+<g id="near" fill="#09243c"></g>
+<path fill="#effaff" d="M0 264Q400 350 800 290T1440 280V340H0Z"/>
+</svg></div>
+<div id="flakes" aria-hidden="true"></div>
 
 <noscript><p class="noscript">JavaScript required.</p></noscript>
 
+<script>
+const get=id=>document.getElementById(id);
+function tick(){
+ const now=new Date(), year=now.getFullYear()+(now.getMonth()===11&&now.getDate()>25?1:0);
+ const left=Math.max(0,Math.ceil((new Date(year,11,25)-now)/1000));
+ get('date').textContent='December 25, '+year;
+ if(!left)get('title').innerHTML='Merry <em>Christmas!</em>';
+}
+tick();setInterval(tick,1000);
+function tree(layer,x,y,k){
+ const t=document.createElementNS('http://www.w3.org/2000/svg','use');
+ t.setAttribute('href','#fir');t.setAttribute('transform','translate('+x+' '+(y-150*k)+') scale('+k+')');get(layer).append(t);
+}
+for(let x=0;x<1480;x+=23)tree('far',x,255-Math.abs(720-x)*.09,.26+.28*Math.abs(Math.sin(x)));
+for(let x of [5,105,202,306,380,455,503,720,970,1060,1140,1250,1350,1430])tree('near',x,284+18*Math.sin(x),x===720?.37:.55+Math.abs(720-x)/670+.33*Math.cos(x));
+for(let i=0;i<85;i++){
+ const f=document.createElement('i');
+ f.style.cssText='left:'+Math.random()*100+'%;width:'+(2+Math.random()*4)+'px;animation-duration:'+(8+Math.random()*14)+'s;animation-delay:-'+Math.random()*24+'s';
+ get('flakes').append(f);
+}
+function snow(on){
+ get('flakes').hidden=!on;get('snowToggle').setAttribute('aria-pressed',String(on));get('snowToggle').textContent='❄  Snow '+(on?'on':'off');
+}
+snow(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+get('snowToggle').onclick=()=>snow(get('flakes').hidden);
+</script>
 <script src="/config.js"></script>
 <script src="/solana.iife.js"></script>
 <script src="/app.js" defer></script>
-</body>
-</html>
+</body></html>
