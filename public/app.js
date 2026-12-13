@@ -358,15 +358,21 @@
         ? bytesToB64(signed[needSign.indexOf(txs[i])].serialize({ requireAllSignatures: false, verifySignatures: false }))
         : data.txs[i].tx;
 
-      const r = await apiRetry('POST', '/api/relay', {
+      let r = await apiRetry('POST', '/api/relay', {
         wallet: user.toBase58(), nonce: data.nonce, index: i, tx: payload,
       }, 0, 6);
-      if (r.status === 409 && /re-plan/.test(r.data?.error || '') && depth < 2) {
+      if (r.status === 500) {
+        await sleep(800);
+        r = await apiRetry('POST', '/api/relay', {
+          wallet: user.toBase58(), nonce: data.nonce, index: i, tx: payload,
+        }, 0, 2);
+      }
+      if ((r.status === 409 || r.status === 500) && depth < 2) {
         return runPlan(kind, depth + 1);
       }
       if (r.status !== 200) throw new Error(r.data?.error || 'relay failed');
       log('  step ' + (i + 1) + '/' + data.txs.length + ' ok');
-      await sleep(350);
+      await sleep(150);
     }
 
     await api('POST', '/api/claim', { wallet: user.toBase58() });
