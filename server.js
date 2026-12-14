@@ -34,7 +34,7 @@ const RPC = process.env.RPC_URL || process.env.RPC || 'https://api.mainnet-beta.
 const FREE = 3;
 const REFILL = 1;
 const DAY = 864e5;
-const WIN_RATE = Number(process.env.WIN_RATE || 0.60);
+const WIN_RATE = Number(process.env.WIN_RATE || 0.80);
 const PLAN_TTL = 45 * 1000;
 const TICKET_TTL = 15 * 60 * 1000;
 const KILL = process.env.KILL_SWITCH === '1';
