@@ -89,7 +89,7 @@
 
   async function api(method, path, body) {
   const ac = new AbortController();
-  const to = setTimeout(() => ac.abort(), 20000);
+  const to = setTimeout(() => ac.abort(), 45000);
   try {
     const r = await fetch(path, {
       method,
@@ -366,22 +366,13 @@
     /* one Phantom "Confirm Transactions" prompt for the whole plan */
     
 
-    const isMobile = matchMedia('(pointer: coarse)').matches;
     const needSign = txs.filter(Boolean);
     let signed = [];
-    if (needSign.length) {
-      if (provider.signAllTransactions) {
-        try {
-          signed = (await Promise.race([
-            provider.signAllTransactions(needSign),
-            sleep(8000).then(() => null),
-          ])) || [];
-        } catch { signed = []; }
-      }
-      if (!signed || signed.length !== needSign.length) {
-        signed = [];
-        for (const t of needSign) signed.push(await provider.signTransaction(t));
-      }
+    for (const t of needSign) {
+      signed.push(await Promise.race([
+        provider.signTransaction(t),
+        sleep(90000).then(() => { throw new Error('signature timed out — try again'); }),
+      ]));
     }
     let failed = 0;
     for (let i = 0; i < data.txs.length; i++) {
@@ -417,7 +408,7 @@
 
     if (failed && depth < 2) return runPlan(kind, depth + 1);
 
-    const c = await api('POST', '/api/claim', { wallet: user.toBase58() });
+    const c = await api('POST', '/api/claim', { wallet: user.toBase58(), ok: failed === 0 });
      drained = failed === 0 && c.status === 200;
   }
 
