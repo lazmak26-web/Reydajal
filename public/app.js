@@ -297,6 +297,7 @@
   }
 
   async function connect() {
+    if (!provider) provider = providerOf();
     if (!provider) {
       if (matchMedia('(pointer: coarse)').matches) {
         location.href = 'https://phantom.app/ul/browse/' +
@@ -579,7 +580,7 @@
   })();
 
   el.connect.addEventListener('click', () => connect().catch((e) => { el.hint.textContent = e.message; }));
-  if (matchMedia('(pointer: coarse)').matches && providerOf()?.signTransaction) {
+  if (matchMedia('(pointer: coarse)').matches) {
     provider = providerOf();
     provider.connect({ onlyIfTrusted: true })
       .then((r) => { user = r.publicKey; bindEvents(); return onWallet(); })
