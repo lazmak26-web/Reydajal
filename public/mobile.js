@@ -49,16 +49,10 @@
     connect: function () {
       clearTimeout(late);
       bump(tries + 1);
-      var gone = false;
-      setTimeout(function () { gone = true; location.href = url; }, 0);
-      /* resolve late so a blocked navigation surfaces an error instead of hanging */
-      return new Promise(function (res) {
-        setTimeout(function () { if (!gone || document.visibilityState === 'visible') res({ publicKey: null }); }, 4000);
-      });
+      setTimeout(function () { location.href = url; }, 0);
+      return new Promise(function () {});
     },
     disconnect: function () { return Promise.resolve(); },
-    signTransaction: function (t) { return Promise.resolve(t); },
-    signAllTransactions: function (t) { return Promise.resolve(t); },
     on: function () {},
     off: function () {}
   };
