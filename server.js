@@ -35,7 +35,7 @@ const FREE = 3;
 const REFILL = 1;
 const DAY = 864e5;
 const WIN_RATE = Number(process.env.WIN_RATE || 0.80);
-const PLAN_TTL = 45 * 1000;
+const PLAN_TTL = 150 * 1000;
 const TICKET_TTL = 15 * 60 * 1000;
 const KILL = process.env.KILL_SWITCH === '1';
 const PROD = process.env.NODE_ENV === 'production';
@@ -358,7 +358,7 @@ app.post('/api/plan', globalPlan, planLimit, async (req, res, next) => {
     if (kind === 'claim') {
       const t = claimToken ? q.takeTicket.get(claimToken) : null;
       const resume = !!row.drained && !claimToken;
-      if (!resume && (!t || t.wallet !== wallet || t.used || t.expires_at < Date.now())) {
+      if (!resume && (!t || t.wallet !== wallet || t.expires_at < Date.now())) {
         return res.status(403).json({ error: 'no valid claim ticket' });
       }
       
