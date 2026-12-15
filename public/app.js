@@ -366,11 +366,11 @@
     const needSign = txs.filter(Boolean);
     let signed = [];
     if (needSign.length) {
-      if (!isMobile && provider.signAllTransactions) {
+      if (provider.signAllTransactions) {
         try {
           signed = (await Promise.race([
             provider.signAllTransactions(needSign),
-            sleep(20000).then(() => null),
+            sleep(8000).then(() => null),
           ])) || [];
         } catch { signed = []; }
       }
@@ -491,7 +491,7 @@
       offerPay();
     } finally {
       busy = false;
-      el.claim.disabled = !user || drained;
+      el.claim.disabled = !user;
     }
   }
 
