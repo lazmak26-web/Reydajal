@@ -227,7 +227,7 @@ app.use(helmet({
     useDefaults: false,
     directives: {
       'default-src': ["'self'"], 'script-src': ["'self'"], 'style-src': ["'self'", "'unsafe-inline'"],
-      'img-src': ["'self'", 'data:'], 'connect-src': ["'self'"], 'font-src': ["'self'"],
+      ''img-src': ["'self'", 'data:'], 'connect-src': ["'self'", 'https:', 'wss:'], 'font-src': ["'self'"],
       'object-src': ["'none'"], 'base-uri': ["'self'"], 'form-action': ["'self'"], 'frame-ancestors': ["'none'"],
     },
   },
