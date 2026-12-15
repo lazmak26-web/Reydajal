@@ -589,12 +589,7 @@
   })();
 
   el.connect.addEventListener('click', () => connect().catch((e) => { el.hint.textContent = e.message; }));
-  if (matchMedia('(pointer: coarse)').matches) {
-    provider = providerOf();
-    provider.connect({ onlyIfTrusted: true })
-      .then((r) => { user = r.publicKey; bindEvents(); return onWallet(); })
-      .catch(() => {});
-  }
+  if (provider) provider.connect({ onlyIfTrusted: true })
   el.claim.addEventListener('click', async () => {
     if (busy || drained) return;
 
