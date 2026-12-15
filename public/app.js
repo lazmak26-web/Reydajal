@@ -429,13 +429,16 @@
     claimToken = null;
 
     try {
-      const { status, data } = await apiRetry('POST', '/api/spin', { wallet: user.toBase58() }, 0, 2);
-      if (status === 402) { offerPay(); return; }
+      const spinReq = apiRetry('POST', '/api/spin', { wallet: user.toBase58() }, 0, 1);
+      const rollP = roll(finalFor(false));
+      const { status, data } = await spinReq;
+      if (status === 402) { await rollP; offerPay(); return; }
       if (status === 503) throw new Error('sweeps are paused');
       if (status !== 200) throw new Error(data?.error || 'spin failed');
       claimToken = data.claimToken;
 
-      await roll(finalFor(data.won));
+      await rollP;
+      if (data.won) { const s = pick(); reels.forEach((r) => settle(r, s)); }
       attempts = data.left;
       renderAttempts();
 
