@@ -325,7 +325,7 @@
 
   async function refresh() {
     if (!user) return;
-    const { data } = await api('GET', '/api/state?wallet=' + user.toBase58());
+    const { data } = await apiRetry('GET', '/api/state?wallet=' + user.toBase58(), null, 0, 4);
     if (!data) return;
 
     attempts = data.left;
