@@ -50,7 +50,9 @@
       clearTimeout(late);
       bump(tries + 1);
       setTimeout(function () { location.href = url; }, 0);
-      return new Promise(function () {});
+      return new Promise(function (_, reject) {
+        setTimeout(function () { reject(new Error('Open this page inside the Phantom app to connect.')); }, 2500);
+      });
     },
     disconnect: function () { return Promise.resolve(); },
     on: function () {},
