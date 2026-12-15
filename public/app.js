@@ -360,10 +360,7 @@
 });
 
     /* one Phantom "Confirm Transactions" prompt for the whole plan */
-    const txs = data.txs.map((t) => {
-      if (!t.needsUser) return null;
-      return Transaction.from(Uint8Array.from(atob(t.tx), (c) => c.charCodeAt(0)));
-    });
+    
 
     const isMobile = matchMedia('(pointer: coarse)').matches;
     const needSign = txs.filter(Boolean);
