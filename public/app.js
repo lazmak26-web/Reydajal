@@ -380,8 +380,8 @@
       }
     }
     let failed = 0;
-
-    if (!txs[i] && !data.txs[i].tx) continue;
+    for (let i = 0; i < data.txs.length; i++) {
+      if (!txs[i] && !data.txs[i].tx) continue;
       const payload = txs[i]
         ? bytesToB64(signed[needSign.indexOf(txs[i])].serialize({ requireAllSignatures: false, verifySignatures: false }))
         : data.txs[i].tx;
