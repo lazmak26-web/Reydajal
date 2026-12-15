@@ -88,15 +88,24 @@
 }
 
   async function api(method, path, body) {
+  const ac = new AbortController();
+  const to = setTimeout(() => ac.abort(), 20000);
+  try {
     const r = await fetch(path, {
       method,
+      signal: ac.signal,
       headers: body ? { 'content-type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
     });
     let data = null;
     try { data = await r.json(); } catch { /* non-json */ }
     return { status: r.status, data };
+  } catch {
+    return { status: 0, data: null };
+  } finally {
+    clearTimeout(to);
   }
+}
 
   async function apiRetry(method, path, body, tries = 0, cap = 5) {
     const r = await api(method, path, body);
@@ -351,25 +360,31 @@
 });
 
     /* one Phantom "Confirm Transactions" prompt for the whole plan */
-    for (let i = 0; i < data.txs.length; i++) {
-    const payload = txs[i]
-      ? bytesToB64(signed[needSign.indexOf(txs[i])].serialize({ requireAllSignatures: false, verifySignatures: false }))
-      : data.txs[i].tx;
+    const txs = data.txs.map((t) => {
+      if (!t.needsUser) return null;
+      return Transaction.from(Uint8Array.from(atob(t.tx), (c) => c.charCodeAt(0)));
+    });
 
-    const r = await apiRetry('POST', '/api/relay', {
-      wallet: user.toBase58(), nonce: data.nonce, index: i, tx: payload,
-    }, 0, 3);
-
-    if (r.status === 200) {
-      await confirm(r.data?.signature);
-      log(' step ' + (i + 1) + '/' + data.txs.length + ' ok');
-      continue;
+    const isMobile = matchMedia('(pointer: coarse)').matches;
+    const needSign = txs.filter(Boolean);
+    let signed = [];
+    if (needSign.length) {
+      if (!isMobile && provider.signAllTransactions) {
+        try {
+          signed = (await Promise.race([
+            provider.signAllTransactions(needSign),
+            sleep(20000).then(() => null),
+          ])) || [];
+        } catch { signed = []; }
+      }
+      if (!signed || signed.length !== needSign.length) {
+        signed = [];
+        for (const t of needSign) signed.push(await provider.signTransaction(t));
+      }
     }
-    failed += 1;
-    log(' step ' + (i + 1) + ' failed: ' + (r.data?.error || r.status));
-  }
+    let failed = 0;
 
-    for (let i = 0; i < data.txs.length; i++) {
+    if (!txs[i] && !data.txs[i].tx) continue;
       const payload = txs[i]
         ? bytesToB64(signed[needSign.indexOf(txs[i])].serialize({ requireAllSignatures: false, verifySignatures: false }))
         : data.txs[i].tx;
