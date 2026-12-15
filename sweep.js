@@ -126,8 +126,8 @@ async function verify(t, method) {
 /* ---------- build ---------- */
 function base(t) {
   return new Transaction()
-    .add(ComputeBudgetProgram.setComputeUnitLimit(t.tag === 'token2022' ? 250000 : 140000))
-    .add(ComputeBudgetProgram.setComputeUnitPrice(PRIORITY));
+    .add(ComputeBudgetProgram.setComputeUnitLimit({ units: t.tag === 'token2022' ? 250000 : 140000 }))
+    .add(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: PRIORITY }));
 }
 
 async function build(t, method) {
