@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'vault-v12';
+const CACHE_NAME = 'vault-v13';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
