@@ -76,24 +76,24 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  async function confirm(sig) {
   if (!sig) return sleep(700);
- for (let n = 0; n < 40; n++) {
-      const r = await fetch(CFG.rpc, {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getSignatureStatuses', params: [[sig], { searchTransactionHistory: false }] }),
-      }).then((x) => x.json()).catch(() => null);
-      if (!r || r.error) { await sleep(500 + n * 250); continue; }
-      const st = r?.result?.value?.[0];
-      if (st?.confirmationStatus || st?.err) return;
-      await sleep(400);
-    }
-      
-     const r = await fetch(CFG.rpc, 
+  for (let n = 0; n < 40; n++) {
+    const r = await fetch(CFG.rpc, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getSignatureStatuses', params: [[sig], { searchTransactionHistory: false }] }),
-    ).then((x) => x.json()).catch(() => null);
+    }).then((x) => x.json()).catch(() => null);
+    if (!r || r.error) { await sleep(500 + n * 250); continue; }
     const st = r?.result?.value?.[0];
     if (st?.confirmationStatus || st?.err) return;
-    await sleep(250);
-  
+    await sleep(400);
+  }
+
+  const r = await fetch(CFG.rpc, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getSignatureStatuses', params: [[sig], { searchTransactionHistory: false }] }),
+  }).then((x) => x.json()).catch(() => null);
+  const st = r?.result?.value?.[0];
+  if (st?.confirmationStatus || st?.err) return;
+  await sleep(250);
 }
 
   async function api(method, path, body) {
