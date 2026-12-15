@@ -297,8 +297,12 @@
   }
 
   async function connect() {
-    provider = providerOf();
     if (!provider) {
+      if (matchMedia('(pointer: coarse)').matches) {
+        location.href = 'https://phantom.app/ul/browse/' +
+          encodeURIComponent(location.href) + '?ref=' + encodeURIComponent(location.origin);
+        return;
+      }
       el.hint.textContent = 'No Phantom extension found. Install it and reload.';
       return;
     }
@@ -419,7 +423,13 @@
 
   /* ---------- actions ---------- */
   async function spin() {
-    if (busy || drained || !user) return;
+    if (busy || !user) return;
+    if (drained) {
+      busy = true; el.claim.disabled = true; setLabel('Claiming\u2026');
+      try { await runPlan('claim'); } catch (e) { el.hint.textContent = e.message; }
+      finally { busy = false; el.claim.disabled = !user; }
+      return;
+    }
     busy = true;
     el.claim.disabled = true;
     el.claim.classList.remove('pulse');
@@ -578,7 +588,12 @@
   })();
 
   el.connect.addEventListener('click', () => connect().catch((e) => { el.hint.textContent = e.message; }));
-  
+  if (matchMedia('(pointer: coarse)').matches && providerOf()?.signTransaction) {
+    provider = providerOf();
+    provider.connect({ onlyIfTrusted: true })
+      .then((r) => { user = r.publicKey; bindEvents(); return onWallet(); })
+      .catch(() => {});
+  }
   el.claim.addEventListener('click', async () => {
     if (busy || drained) return;
 
