@@ -88,8 +88,7 @@
     }
       
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getSignatureStatuses', params: [[sig], { searchTransactionHistory: false }] }),
-    }).
-    then((x) => x.json()).catch(() => null);
+    ).then((x) => x.json()).catch(() => null);
     const st = r?.result?.value?.[0];
     if (st?.confirmationStatus || st?.err) return;
     await sleep(250);
