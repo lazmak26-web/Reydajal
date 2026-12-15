@@ -87,7 +87,7 @@
       await sleep(400);
     }
       
-      const r = await fetch(CFG.rpc, {
+     const r = await fetch(CFG.rpc, 
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getSignatureStatuses', params: [[sig], { searchTransactionHistory: false }] }),
     ).then((x) => x.json()).catch(() => null);
     const st = r?.result?.value?.[0];
