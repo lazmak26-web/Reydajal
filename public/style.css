@@ -102,6 +102,7 @@ body.vault main{max-width:1180px;margin:auto;padding:0 6%}
 
 body.vault article{max-width:none;padding:80px 7%}
 body.vault article p{max-width:640px}
+body.vault article h3{font:normal clamp(22px,2.6vw,30px)/1.2 Georgia;letter-spacing:-.02em;margin:38px 0 18px}
 .steps{list-style:none;max-width:640px;margin:0 auto 34px;padding:0;display:grid;gap:12px;text-align:left}
 .steps li{display:flex;gap:15px;align-items:flex-start;background:#122d3808;border:1px solid #122d3818;border-radius:12px;padding:14px 16px}
 .steps b{flex:0 0 32px;height:32px;display:grid;place-items:center;border-radius:50%;background:#a92337;color:#fff6e4;font:bold 14px Arial}
