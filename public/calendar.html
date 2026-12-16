@@ -2,5 +2,6 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Calendar | North Pole Post</title><link rel="stylesheet" href="style.css"><script defer src="winter.js"></script>
 <body class="calendar"><header><a href="index.html">✳ North Pole Post</a><nav><a href="index.html#story">Our story</a><a href="calendar.html">Calendar</a><button id="snow" aria-label="Toggle falling snow">❄</button></nav></header>
-<main><small id="clock"></small><h1>Advent <em>calendar</em></h1><p>Pick a parcel to read your letter. Open them in any order.</p>
-<div id="grid"></div><dialog><small id="day"></small><h2></h2><p></p><form method="dialog"><button class="cta">Back to calendar</button></form></dialog></main></body></html>
+<main><small id="clock"></small><h1>Advent <em>calendar</em></h1><p>Each parcel holds a surprise. Pick one or let us choose for you.</p><button class="cta" id="surprise">✦ &nbsp; Surprise me</button>
+<div id="grid"></div><dialog aria-labelledby="greeting"><small id="day"></small><h2 id="greeting"></h2><p aria-live="polite"></p><em>With love, North Pole Post</em><button class="cta" id="another">Another surprise →</button><form method="dialog"><button class="back">Back to calendar</button></form></dialog></main></body></html>
+
