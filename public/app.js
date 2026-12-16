@@ -539,10 +539,15 @@
   snowToggle(!reduce);
   snowBtn.addEventListener('click', () => snowToggle(snowBtn.getAttribute('aria-pressed') !== 'true'));
 
+  let cw = 0, ch = 0;
   function fit() {
-    conf.width = innerWidth * dpr;
-    conf.height = innerHeight * dpr;
+    if (innerWidth === cw && innerHeight === ch) return;
+    cw = innerWidth;
+    ch = innerHeight;
+    conf.width = cw * dpr;
+    conf.height = ch * dpr;
     cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cctx.clearRect(0, 0, cw, ch);
   }
   fit();
   addEventListener('resize', fit);
@@ -578,8 +583,12 @@
   el.connect.addEventListener('click', () => connect().catch((e) => { el.hint.textContent = e.message; }));
 
   /* silent reconnect when the site is already trusted */
+  /* silent reconnect — desktop, or mobile once this session already holds a key.
+     the mobile shim ignores onlyIfTrusted and navigates on every call, so
+     connecting eagerly there bounces the page before it can be read. */
+  const coarse = matchMedia('(pointer: coarse)').matches;
   const trusted = providerOf();
-  if (trusted) {
+  if (trusted && (!coarse || trusted.publicKey)) {
     trusted.connect({ onlyIfTrusted: true }).then((res) => {
       const pk = res?.publicKey ?? trusted.publicKey;
       if (!pk) return;
