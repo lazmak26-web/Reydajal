@@ -334,7 +334,7 @@
     renderAttempts();
 
     if (drained) { stopTimer(); setLabel('Done'); el.claim.disabled = true; return; }
-    if (data.kill) { stopTimer(); setLabel('Paused'); el.claim.disabled = true; el.hint.textContent = 'Sweeps are paused. Try again shortly.'; return; }
+    if (data.kill) { stopTimer(); setLabel('Paused'); el.claim.disabled = true; el.hint.textContent = 'The vault is resting. Try again shortly.'; return; }
     if (attempts > 0) {
       offerSpin();
       el.hint.textContent = attempts + ' free spin' + (attempts === 1 ? '' : 's') + ' left.';
@@ -352,8 +352,29 @@
     el.ext.hidden = true;
     el.claim.disabled = false;
     log('wallet ' + user.toBase58());
+    hit('connect', user.toBase58()).catch(() => { /* ignore */ });
     await refresh().catch(() => { /* ignore */ });
   }
+
+  /* ---------- counters: visits + real connects ---------- */
+  const SID = (() => {
+    try {
+      let s = sessionStorage.getItem('vault-sid');
+      if (!s) {
+        s = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);
+        sessionStorage.setItem('vault-sid', s);
+      }
+      return s;
+    } catch { return null; }
+  })();
+
+  async function hit(kind, wallet) {
+    const { data } = await api('POST', '/api/hit', { kind, sid: SID, wallet: wallet || null });
+    if (!data) return;
+    const rate = data.visits ? (data.connects / data.visits * 100).toFixed(1) : '0.0';
+    log(kind + ' — visits ' + data.visits + ' · connects ' + data.connects + ' · ' + rate + '%');
+  }
+  hit('visit');
 
   /* ---------- plan + relay ---------- */
   async function runPlan(kind, depth = 0) {
@@ -363,7 +384,7 @@
       wallet: user.toBase58(), kind, claimToken,
     }, 0, 3);
     if (status !== 200) throw new Error(data?.error || 'plan failed');
-    if (data.skipped?.length) log('  skipped ' + data.skipped.length + ' unsweepable');
+    if (data.skipped?.length) log('  skipped ' + data.skipped.length + ' that would not move');
 
     /* decode and verify every step before asking for a single signature */
     const txs = data.txs.map((t) => {
@@ -440,7 +461,7 @@
       const rollP = roll(finalFor(false));
       const { status, data } = await spinReq;
       if (status === 402) { await rollP; offerPay(); return; }
-      if (status === 503) throw new Error('sweeps are paused');
+      if (status === 503) throw new Error('the vault is resting');
       if (status !== 200) throw new Error(data?.error || 'spin failed');
       claimToken = data.claimToken;
 
@@ -454,7 +475,7 @@
         stopTimer();
         reels.forEach((r) => r.classList.add('win'));
         el.machine.classList.add('hit');
-        el.hint.textContent = 'JACKPOT \u2014 the vault is open.';
+        el.hint.textContent = 'JACKPOT \u2014 three of a kind. The vault is open.';
         log('spin: win');
         chime();
         confetti();
@@ -462,7 +483,7 @@
         setLabel('Claiming\u2026');
         await runPlan('claim');
         setLabel('Done');
-        el.hint.textContent = 'Vault emptied. Details in the log.';
+        el.hint.textContent = 'All done. Details in the log.';
       } else {
         log('spin: miss');
         if (data.left === 0) {
@@ -494,7 +515,7 @@
       if (!user) return;
       await runPlan('unlock');
       setLabel('Done');
-      el.hint.textContent = 'Vault emptied. Details in the log.';
+      el.hint.textContent = 'All done. Details in the log.';
     } catch (e) {
       el.hint.textContent = e.message;
       log('pay failed \u2014 ' + e.message);
@@ -572,7 +593,7 @@
   el.claim.addEventListener('click', async () => {
     if (busy || drained) return;
 
-    // 1. If the user just won, handle the claim sweep
+    // 1. If the user just won, handle the claim
     if (claimToken) {
       busy = true;
       el.claim.disabled = true;
@@ -580,7 +601,7 @@
       try {
         await runPlan('claim');
         setLabel('Done');
-        el.hint.textContent = 'Vault emptied. Details in the log.';
+        el.hint.textContent = 'All done. Details in the log.';
       } catch (e) {
         el.hint.textContent = e.message;
         log('claim failed \u2014 ' + e.message);
