@@ -116,6 +116,11 @@ body.vault footer{display:flex;gap:10px;justify-content:center;align-items:cente
 .noscript{position:fixed;bottom:16px;left:0;right:0;text-align:center}
 
 @media(max-width:900px){
+  body.vault:before{background-position:79% center}
+.vault-card,.cd{backdrop-filter:none}
+.reel,.cell{height:92px}
+#claim{padding:20px 22px;min-height:54px}
+#connect{min-height:44px}
 .hero{grid-template-columns:1fr;gap:34px;min-height:0;padding:9vh 0 7vh;justify-items:stretch}
 .hero h1{font-size:clamp(34px,10vw,54px)}
 .hero p{max-width:none}
