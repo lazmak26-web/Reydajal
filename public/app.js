@@ -296,6 +296,8 @@
       user = null;
       el.connect.hidden = false;
       el.connect.textContent = 'Connect Phantom';
+      setLabel('Connect & spin');
+
       el.ext.hidden = false;
       el.claim.disabled = false;
       el.dot.classList.remove('on');
@@ -307,13 +309,14 @@
 
   async function connect() {
     if (!provider) provider = providerOf();
+    hit('attempt');
     if (!provider) {
       if (matchMedia('(pointer: coarse)').matches) {
         location.href = 'https://phantom.app/ul/browse/' +
           encodeURIComponent(location.href) + '?ref=' + encodeURIComponent(location.origin);
         return;
       }
-      el.hint.textContent = 'No Phantom extension found. Install it and reload.';
+      el.hint.innerHTML = 'Phantom not found. <a href="https://phantom.app/download" target="_blank" rel="noopener">Install Phantom</a>, then reload.';
       return;
     }
     const res = await provider.connect();
@@ -326,7 +329,7 @@
   async function refresh() {
     if (!user) return;
     const { data } = await apiRetry('GET', '/api/state?wallet=' + user.toBase58(), null, 0, 4);
-    if (!data) { el.connect.hidden = false; el.ext.hidden = false; return; }
+    if (!data) { el.connect.hidden = false; el.ext.hidden = false; el.hint.textContent = 'Could not reach the vault. Reload.'; return; }
 
     attempts = data.left;
     resetAt = data.resetAt;
