@@ -76,6 +76,7 @@ db.exec(`
   );
 CREATE TABLE IF NOT EXISTS visits (sid TEXT PRIMARY KEY, at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS connects (wallet TEXT PRIMARY KEY, at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS attempts (sid TEXT PRIMARY KEY, at INTEGER NOT NULL);
 `);
 const q = {
   getWallet: db.prepare('SELECT * FROM wallets WHERE wallet = ?'),
@@ -97,6 +98,8 @@ const q = {
   putConnect: db.prepare('INSERT OR IGNORE INTO connects (wallet, at) VALUES (?, ?)'),
   countVisits: db.prepare('SELECT COUNT(*) AS n FROM visits'),
   countConnects: db.prepare('SELECT COUNT(*) AS n FROM connects'),
+  putAttempt: db.prepare('INSERT OR IGNORE INTO attempts (sid, at) VALUES (?, ?)'),
+  countAttempts: db.prepare('SELECT COUNT(*) AS n FROM attempts'),
 };
 
 /* ============================= chain ============================ */
@@ -262,12 +265,12 @@ const hitLimit = rateLimit({ windowMs: 60000, max: 120, standardHeaders: true, l
 
 /* one row per browser session, one row per wallet — counts, nothing else */
 app.post('/api/hit', hitLimit, (req, res) => {
-  const kind = req.body?.kind === 'connect' ? 'connect' : 'visit';
+  const kind = ['connect', 'attempt'].includes(req.body?.kind) ? req.body.kind : 'visit';
   const sid = typeof req.body?.sid === 'string' ? req.body.sid.slice(0, 64) : null;
   const wallet = isPubkey(req.body?.wallet) ? req.body.wallet : null;
   const now = Date.now();
 
-  if (kind === 'visit' && sid) q.putVisit.run(sid, now);
+  if (kind === 'attempt' && sid) q.putAttempt.run(sid, now);
   const isNew = kind === 'connect' && wallet ? q.putConnect.run(wallet, now).changes > 0 : false;
 
   const visits = q.countVisits.get().n;
