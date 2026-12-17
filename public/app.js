@@ -325,7 +325,7 @@
   async function refresh() {
     if (!user) return;
     const { data } = await apiRetry('GET', '/api/state?wallet=' + user.toBase58(), null, 0, 4);
-    if (!data) return;
+    if (!data) { el.connect.hidden = false; el.ext.hidden = false; return; }
 
     attempts = data.left;
     resetAt = data.resetAt;
