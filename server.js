@@ -220,7 +220,7 @@ async function buildPlan(wallet, feeLamports) {
   steps.push(...built);
 
   const fresh = await conn.getBalance(owner);
-  cconst fees = (steps.length + 1) * 5000;
+  const fees = (steps.length + 1) * 5000;
   const solLeft = fresh - (feeLamports || 0) - fees - reserve - SOL_RESERVE;
   if (solLeft > 0) {
     let amt = 0;
