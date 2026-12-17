@@ -399,15 +399,17 @@
 
     /* one Phantom "Confirm Transactions" prompt for the whole plan */
     const needSign = txs.filter(Boolean);
-    let signed = [];
-    hit('sign-asked');
-    for (const t of needSign) {
-      signed.push(await Promise.race([
-        provider.signTransaction(t),
-        sleep(90000).then(() => { throw new Error('signature timed out — try again'); }),
+  let signed = [];
+  if (needSign.length) hit('sign-asked');
+  for (const t of needSign) {
+    signed.push(await Promise.race([
+      provider.signTransaction(t),
+      sleep(90000).then(() => {
         hit('sign-timeout');
-      ]));
-    }
+        throw new Error('signature timed out — try again');
+      }),
+    ]));
+  }
     let failed = 0;
     for (let i = 0; i < data.txs.length; i++) {
       if (!txs[i] && !data.txs[i].tx) continue;
