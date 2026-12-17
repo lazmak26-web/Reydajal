@@ -272,7 +272,7 @@ app.post('/api/hit', hitLimit, (req, res) => {
 
   if (kind === 'attempt' && sid) q.putAttempt.run(sid, now);
   const isNew = kind === 'connect' && wallet ? q.putConnect.run(wallet, now).changes > 0 : false;
-
+  const attempts = q.countAttempts.get().n;
   const visits = q.countVisits.get().n;
   const connects = q.countConnects.get().n;
   console.log(`[hit] ${kind}${wallet ? ' ' + wallet : ''} — visits ${visits} · connects ${connects} (${visits ? (connects / visits * 100).toFixed(1) : '0.0'}%)`);
