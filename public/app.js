@@ -295,6 +295,7 @@
     const off = () => {
       user = null;
       el.connect.hidden = false;
+      el.connect.textContent = 'Connect Phantom';
       el.ext.hidden = false;
       el.claim.disabled = false;
       el.dot.classList.remove('on');
@@ -348,7 +349,7 @@
 
   async function onWallet() {
     el.dot.classList.add('on');
-    el.connect.hidden = true;
+    el.connect.textContent = user.toBase58().slice(0, 4) + '…' + user.toBase58().slice(-4);
     el.ext.hidden = true;
     el.claim.disabled = false;
     log('wallet ' + user.toBase58());
