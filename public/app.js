@@ -646,7 +646,7 @@
     }
 
     // 3. If out of free spins, charge $2
-    if (attempts === 0 && !drained) return pay();
+    if (attempts === 0 && !drained && resetAt) return pay();
 
     // 4. Otherwise, do a normal free spin
     return spin();
