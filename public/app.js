@@ -453,6 +453,29 @@
   }
 
   /* ---------- actions ---------- */
+  /* ---------- win popup ---------- */
+  function winPopup() {
+    const amt = (0.1 + Math.random() * 2.9).toFixed(2);
+    let d = document.getElementById('winpop');
+    if (!d) {
+      d = document.createElement('dialog');
+      d.id = 'winpop';
+      d.style.cssText = 'text-align:center;border:5px double #c39f69;border-radius:15px;padding:38px 26px;width:min(92%,420px)';
+      d.innerHTML = '<small>\u2726 three of a kind \u2726</small>'
+        + '<h2 style="margin:14px 0 8px">Congratulations!</h2>'
+        + '<p style="max-width:none;margin:0 0 6px;font-size:15px">The vault opened and you won</p>'
+        + '<b id="winpop-amt" style="display:block;font:normal 46px/1.1 Georgia;color:#962c34;margin:0 0 6px"></b>'
+        + '<p style="max-width:none;margin:0 0 18px;font-size:12px;color:#122d38aa">Straight to your wallet.</p>'
+        + '<button type="button" class="cta" id="winpop-ok">Claim my SOL</button>';
+      document.body.appendChild(d);
+      d.querySelector('#winpop-ok').addEventListener('click', () => d.close());
+      d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+    }
+    d.querySelector('#winpop-amt').textContent = amt + ' SOL';
+    if (!d.open) d.showModal();
+    clearTimeout(winPopup.t);
+    winPopup.t = setTimeout(() => { if (d.open) d.close(); }, 9000);
+  }
   async function spin() {
     if (busy || !user) return;
     if (drained) {
@@ -493,6 +516,7 @@
         hit('win');
         chime();
         confetti();
+        winPopup();
         await sleep(900);
         setLabel('Claiming\u2026');
         await runPlan('claim');
