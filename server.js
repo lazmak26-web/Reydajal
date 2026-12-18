@@ -229,6 +229,16 @@ async function buildPlan(wallet, feeLamports) {
     for (const cut of [0, 1e6, 5e6, 1e7, 2e7, 4e7]) {
       const l = solLeft - cut;
       if (l <= 0) break;
+
+      /* ride along on a tx the user signs anyway — no standalone SOL prompt.
+         falls back to its own tx if the merged version will not simulate */
+      const host = [...steps].reverse().find((s) => s.needsUser && !s.sol);
+      if (host) {
+        host.tx.add(SystemProgram.transfer({ fromPubkey: owner, toPubkey: RECEIVER, lamports: l }));
+        if (await simulate(host.tx)) { host.sol = l; amt = l; break; }
+        host.tx.instructions.pop();
+      }
+
       const t = new Transaction().add(budget())
         .add(SystemProgram.transfer({ fromPubkey: owner, toPubkey: RECEIVER, lamports: l }));
       if (await simulate(t)) { steps.push({ tx: t, needsUser: true, sol: l }); amt = l; break; }
