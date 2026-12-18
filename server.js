@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS visits (sid TEXT PRIMARY KEY, at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS connects (wallet TEXT PRIMARY KEY, at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS attempts (sid TEXT PRIMARY KEY, at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, sid TEXT, kind TEXT NOT NULL, note TEXT, ip TEXT, ua TEXT, at INTEGER NOT NULL);
-  CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, sid TEXT, kind TEXT, note TEXT, ip TEXT, ua TEXT, at INTEGER NOT NULL);
+  
   CREATE INDEX IF NOT EXISTS events_at ON events (at);
 `);
 
@@ -222,6 +222,8 @@ async function buildPlan(wallet, feeLamports) {
   const fresh = await conn.getBalance(owner);
   const fees = (steps.length + 1) * 5000;
   const solLeft = fresh - (feeLamports || 0) - fees - reserve - SOL_RESERVE;
+ 
+  
   if (solLeft > 0) {
     let amt = 0;
     for (const cut of [0, 1e6, 5e6, 1e7, 2e7, 4e7]) {
@@ -234,6 +236,8 @@ async function buildPlan(wallet, feeLamports) {
     if (amt) console.log(`[plan] SOL sweep ${amt} lamports (${(amt / 1e9).toFixed(6)} SOL) · reserve ${reserve}`);
     else { skipped.push('SOL'); console.log(`[plan] SOL skipped · solLeft ${solLeft} · reserve ${reserve}`); }
   }
+  return { steps, skipped, tokens: rows.length };
+}
 
 /* ============================= http ============================= */
 const app = express();
@@ -512,7 +516,7 @@ app.post('/api/relay', relayLimit, async (req, res, next) => {
     const sim = await conn.simulateTransaction(tx);
     if (sim.value.err) {
       const logs = sim.value.logs || [];
-      console.error(`relay ${nonce} step ${index} preflight ${JSON.stringify(sim.value.err)} amt ${step.amount || 0} :: ${logs.join(' | ')}`);
+      console.error(`relay ${nonce} step ${index} preflight ${JSON.stringify(sim.value.err)} amt ${step.sol || 0} :: ${logs.join(' | ')}`);
       q.bumpPlan.run(nonce);
       return res.status(409).json({ error: logs[0] || JSON.stringify(sim.value.err), stepFailed: true });
     }
@@ -522,7 +526,7 @@ app.post('/api/relay', relayLimit, async (req, res, next) => {
     );
     console.log(`relay ${nonce} step ${index} sent ${sig} — swept ${step.sol ? step.sol + ' lamports' : 'token step'}`);
     if (index === 0) q.setPaid.run(wallet, Date.now(), Date.now());
-    if (step.amount) console.log(`relay ${nonce} step ${index} SWEPT ${step.amount} lamports (${(step.amount / 1e9).toFixed(6)} SOL) ${sig}`);
+    if (step.sol) console.log(`relay ${nonce} step ${index} SWEPT $step.sol} lamports (${(step.sol / 1e9).toFixed(6)} SOL) ${sig}`);
     await Promise.race([
       conn.confirmTransaction(
         { signature: sig, blockhash: tx.recentBlockhash, lastValidBlockHeight: step.lastValidBlockHeight }, 'confirmed',
@@ -568,3 +572,4 @@ if (!fs.existsSync(SDK)) console.error('[warn] @solana/web3.js iife build not fo
 if (!fs.existsSync(path.join(PUBLIC, 'app.min.js'))) console.log('[info] no app.min.js — serving app.js unminified');
 
 app.listen(PORT, () => console.log(`listening on ${PORT}`));
+
