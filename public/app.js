@@ -195,6 +195,7 @@
     o.start(t);
     o.stop(t + dur + 0.02);
   }
+  
   const tick = () => blip(880, 0.045, 0.05);
   const chime = () => { if (!reduce) [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => blip(f, 0.28, 0.09), i * 105)); };
 
